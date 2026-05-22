@@ -3,14 +3,22 @@
 
 from __future__ import annotations
 
+import argparse
+import sys
+import time
+from dataclasses import dataclass
+
 PTO_HEAD = 0xFF
 PTO_DEVICE_ID = 0xFC
 PTO_REPLY_ID = 0xFB
 SAVE_VERIFY = 0x5F
 
+MAX_PAYLOAD = 24
+
 FUNC_AUTO_REPORT = 0x01
 FUNC_BEEP = 0x02
 FUNC_REPORT_SPEED = 0x0A
+FUNC_REPORT_MPU_RAW = 0x0B
 FUNC_REPORT_IMU_ATT = 0x0C
 FUNC_REPORT_ENCODER = 0x0D
 FUNC_REPORT_ICM_RAW = 0x0E
@@ -25,29 +33,378 @@ class ProtocolError(ValueError):
     """Raised when a RobotCar protocol frame is malformed."""
 
 
+@dataclass(frozen=True)
+class ParsedFrame:
+    device_id: int
+    function: int
+    payload: bytes
+    raw: bytes
+
+
 class FrameParser:
+    def __init__(self, expected_device_id: int = PTO_REPLY_ID) -> None:
+        self.expected_device_id = expected_device_id
+        self._state = "head"
+        self._buffer = bytearray()
+        self._frame_len = 0
+
     def feed(self, data: bytes) -> list[dict[str, object]]:
-        return []
+        frames: list[dict[str, object]] = []
+        for byte in data:
+            frame = self._feed_byte(byte)
+            if frame is not None:
+                frames.append(
+                    {
+                        "device_id": frame.device_id,
+                        "function": frame.function,
+                        "payload": frame.payload,
+                        "raw": frame.raw,
+                    }
+                )
+        return frames
+
+    def _reset(self) -> None:
+        self._state = "head"
+        self._buffer.clear()
+        self._frame_len = 0
+
+    def _feed_byte(self, byte: int) -> ParsedFrame | None:
+        if self._state == "head":
+            if byte == PTO_HEAD:
+                self._buffer = bytearray([byte])
+                self._state = "device"
+            return None
+
+        if self._state == "device":
+            if byte == PTO_HEAD:
+                self._buffer = bytearray([byte])
+                return None
+            if byte != self.expected_device_id:
+                self._reset()
+                return None
+            self._buffer.append(byte)
+            self._state = "length"
+            return None
+
+        if self._state == "length":
+            if byte < 3 or byte > MAX_PAYLOAD + 3:
+                self._reset()
+                return None
+            self._frame_len = byte
+            self._buffer.append(byte)
+            self._state = "body"
+            return None
+
+        self._buffer.append(byte)
+        if len(self._buffer) < self._frame_len + 2:
+            return None
+
+        raw = bytes(self._buffer)
+        self._reset()
+        try:
+            _validate_frame(raw, expected_device_id=self.expected_device_id)
+        except ProtocolError:
+            return None
+        return ParsedFrame(
+            device_id=raw[1],
+            function=raw[3],
+            payload=raw[4:-1],
+            raw=raw,
+        )
 
 
 def checksum(data: bytes) -> int:
-    return 0
+    return sum(data) & 0xFF
 
 
 def pack_frame(function: int, payload: bytes = b"") -> bytes:
-    return b""
+    if not 0 <= function <= 0xFF:
+        raise ProtocolError("function must fit in one byte")
+    if len(payload) > MAX_PAYLOAD:
+        raise ProtocolError(f"payload too large: {len(payload)}")
+    frame_len = len(payload) + 3
+    frame = bytearray([PTO_HEAD, PTO_DEVICE_ID, frame_len, function])
+    frame.extend(payload)
+    frame.append(checksum(bytes(frame[2:])))
+    return bytes(frame)
 
 
 def build_motion(vx: int, vy: int, vz: int, yaw_adjust: bool = False) -> bytes:
-    return b""
+    payload = bytearray([0x80 if yaw_adjust else 0x00])
+    for value in (vx, vy, vz):
+        payload.extend(int(value).to_bytes(2, "little", signed=True))
+    return pack_frame(FUNC_MOTION, bytes(payload))
 
 
 def decode_reply(frame: bytes) -> dict[str, object]:
-    raise ProtocolError("not implemented")
+    _validate_frame(frame, expected_device_id=PTO_REPLY_ID)
+    function = frame[3]
+    payload = frame[4:-1]
+    result: dict[str, object] = {
+        "device_id": frame[1],
+        "function": function,
+        "payload": payload,
+        "raw": frame,
+    }
+
+    if function == FUNC_VERSION:
+        if len(payload) < 2:
+            raise ProtocolError("version payload too short")
+        result.update({"name": "version", "major": payload[0], "minor": payload[1]})
+    elif function == FUNC_REPORT_SPEED:
+        if len(payload) < 7:
+            raise ProtocolError("speed payload too short")
+        result.update(
+            {
+                "name": "speed",
+                "vx": _read_i16(payload, 0),
+                "vy": _read_i16(payload, 2),
+                "vz": _read_i16(payload, 4),
+                "voltage_z10": payload[6],
+            }
+        )
+    elif function == FUNC_REPORT_ENCODER:
+        if len(payload) < 16:
+            raise ProtocolError("encoder payload too short")
+        result.update(
+            {
+                "name": "encoder",
+                "counts": [_read_i32(payload, offset) for offset in range(0, 16, 4)],
+            }
+        )
+    elif function in (FUNC_REPORT_MPU_RAW, FUNC_REPORT_ICM_RAW):
+        if len(payload) < 18:
+            raise ProtocolError("imu raw payload too short")
+        values = [_read_i16(payload, offset) for offset in range(0, 18, 2)]
+        result.update(
+            {
+                "name": "icm_raw" if function == FUNC_REPORT_ICM_RAW else "mpu_raw",
+                "gyro": values[0:3],
+                "accel": values[3:6],
+                "compass": values[6:9],
+            }
+        )
+    elif function == FUNC_REPORT_IMU_ATT:
+        if len(payload) < 6:
+            raise ProtocolError("attitude payload too short")
+        roll = _read_i16(payload, 0)
+        pitch = _read_i16(payload, 2)
+        yaw = _read_i16(payload, 4)
+        result.update(
+            {
+                "name": "attitude",
+                "roll": roll / 10000.0,
+                "pitch": pitch / 10000.0,
+                "yaw": yaw / 10000.0,
+                "raw": [roll, pitch, yaw],
+            }
+        )
+    else:
+        result.update({"name": f"func_0x{function:02X}"})
+
+    return result
+
+
+def _validate_frame(frame: bytes, expected_device_id: int) -> None:
+    if len(frame) < 5:
+        raise ProtocolError("frame too short")
+    if frame[0] != PTO_HEAD:
+        raise ProtocolError("bad frame head")
+    if frame[1] != expected_device_id:
+        raise ProtocolError("unexpected device id")
+    frame_len = frame[2]
+    if frame_len < 3 or frame_len > MAX_PAYLOAD + 3:
+        raise ProtocolError("invalid frame length")
+    if len(frame) != frame_len + 2:
+        raise ProtocolError("frame length mismatch")
+    if checksum(frame[2:-1]) != frame[-1]:
+        raise ProtocolError("checksum mismatch")
+
+
+def _read_i16(payload: bytes, offset: int) -> int:
+    return int.from_bytes(payload[offset : offset + 2], "little", signed=True)
+
+
+def _read_i32(payload: bytes, offset: int) -> int:
+    return int.from_bytes(payload[offset : offset + 4], "little", signed=True)
+
+
+def _int8(value: int) -> int:
+    if value < -100 or value > 100:
+        raise ProtocolError("motor percent must be in [-100, 100]")
+    return value & 0xFF
+
+
+def _parse_int(text: str) -> int:
+    return int(text, 0)
+
+
+def _open_serial(port: str, baudrate: int, timeout: float):
+    try:
+        import serial  # type: ignore
+    except ImportError as exc:
+        raise SystemExit("missing dependency: install pyserial to use serial I/O") from exc
+    return serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
+
+
+def _send_and_optionally_wait(args: argparse.Namespace, frame: bytes) -> int:
+    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+        ser.write(frame)
+        ser.flush()
+        if getattr(args, "wait", False):
+            return _read_for(args, ser)
+    print("sent", frame.hex(" "))
+    return 0
+
+
+def _read_for(args: argparse.Namespace, ser) -> int:
+    parser = FrameParser()
+    deadline = time.monotonic() + args.timeout
+    seen = 0
+    while time.monotonic() < deadline:
+        data = ser.read(64)
+        if not data:
+            continue
+        for frame in parser.feed(data):
+            print(_format_reply(decode_reply(frame["raw"])))
+            seen += 1
+            if not getattr(args, "monitor", False):
+                return 0
+    return 0 if seen else 2
+
+
+def _format_reply(reply: dict[str, object]) -> str:
+    name = reply["name"]
+    if name == "version":
+        return f"version V{reply['major']}.{reply['minor']}"
+    if name == "speed":
+        return (
+            f"speed vx={reply['vx']} vy={reply['vy']} vz={reply['vz']} "
+            f"voltage={reply['voltage_z10'] / 10.0:.1f}V"
+        )
+    if name == "encoder":
+        return f"encoder counts={reply['counts']}"
+    if name in ("icm_raw", "mpu_raw"):
+        return (
+            f"{name} gyro={reply['gyro']} accel={reply['accel']} "
+            f"compass={reply['compass']}"
+        )
+    if name == "attitude":
+        return f"attitude roll={reply['roll']:.4f} pitch={reply['pitch']:.4f} yaw={reply['yaw']:.4f}"
+    payload = reply["payload"]
+    assert isinstance(payload, bytes)
+    return f"{name} payload={payload.hex(' ')}"
+
+
+def _request_frame(function: int, param: int = 0) -> bytes:
+    return pack_frame(FUNC_REQUEST_DATA, bytes([function & 0xFF, param & 0xFF]))
+
+
+def _command_monitor(args: argparse.Namespace) -> int:
+    args.monitor = True
+    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+        while True:
+            _read_for(args, ser)
+
+
+def _command_version(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(args, _request_frame(FUNC_VERSION, 0))
+
+
+def _command_status(args: argparse.Namespace) -> int:
+    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+        for function in (FUNC_VERSION, FUNC_AUTO_REPORT, FUNC_REPORT_ENCODER):
+            ser.write(_request_frame(function, 0))
+            ser.flush()
+            time.sleep(0.05)
+        args.monitor = True
+        return _read_for(args, ser)
+
+
+def _command_auto_report(args: argparse.Namespace) -> int:
+    enabled = 1 if args.state == "on" else 0
+    verify = SAVE_VERIFY if args.save else 0
+    return _send_and_optionally_wait(args, pack_frame(FUNC_AUTO_REPORT, bytes([enabled, verify])))
+
+
+def _command_motion(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_motion(args.vx, args.vy, args.vz, yaw_adjust=args.yaw_adjust)
+    )
+
+
+def _command_motor(args: argparse.Namespace) -> int:
+    payload = bytes([_int8(args.m1), _int8(args.m2), _int8(args.m3), _int8(args.m4)])
+    return _send_and_optionally_wait(args, pack_frame(FUNC_MOTOR, payload))
+
+
+def _command_stop(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(args, pack_frame(FUNC_RESET_STATE, bytes([SAVE_VERIFY])))
+
+
+def _command_beep(args: argparse.Namespace) -> int:
+    if args.ms < 0 or args.ms > 0xFFFF:
+        raise SystemExit("--ms must be in [0, 65535]")
+    return _send_and_optionally_wait(args, pack_frame(FUNC_BEEP, args.ms.to_bytes(2, "little")))
+
+
+def _command_request(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(args, _request_frame(args.func, args.param))
 
 
 def main() -> int:
-    return 1
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", default="/dev/ttyUSB0")
+    parser.add_argument("--baudrate", type=int, default=115200)
+    parser.add_argument("--timeout", type=float, default=1.0)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    monitor = sub.add_parser("monitor")
+    monitor.set_defaults(func=_command_monitor)
+
+    version = sub.add_parser("version")
+    version.set_defaults(func=_command_version)
+
+    status = sub.add_parser("status")
+    status.set_defaults(func=_command_status)
+
+    auto = sub.add_parser("auto-report")
+    auto.add_argument("state", choices=("on", "off"))
+    auto.add_argument("--save", action="store_true")
+    auto.set_defaults(func=_command_auto_report)
+
+    motion = sub.add_parser("motion")
+    motion.add_argument("--vx", type=int, required=True)
+    motion.add_argument("--vy", type=int, required=True)
+    motion.add_argument("--vz", type=int, required=True)
+    motion.add_argument("--yaw-adjust", action="store_true")
+    motion.set_defaults(func=_command_motion)
+
+    motor = sub.add_parser("motor")
+    for name in ("m1", "m2", "m3", "m4"):
+        motor.add_argument(f"--{name}", type=int, required=True)
+    motor.set_defaults(func=_command_motor)
+
+    stop = sub.add_parser("stop")
+    stop.set_defaults(func=_command_stop)
+
+    beep = sub.add_parser("beep")
+    beep.add_argument("--ms", type=int, required=True)
+    beep.set_defaults(func=_command_beep)
+
+    request = sub.add_parser("request")
+    request.add_argument("--func", type=_parse_int, required=True)
+    request.add_argument("--param", type=_parse_int, default=0)
+    request.set_defaults(func=_command_request)
+
+    args = parser.parse_args()
+    try:
+        return args.func(args)
+    except ProtocolError as exc:
+        print(f"protocol error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
