@@ -46,6 +46,9 @@
 		led0 = &status_led;
 		led1 = &system_led;
 		sw0 = &key1;
+		host-uart = &usart1;
+		sbus-uart = &usart2;
+		servo-uart = &usart3;
 		watchdog0 = &iwdg;
 	};
 };
