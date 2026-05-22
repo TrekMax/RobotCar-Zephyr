@@ -2,6 +2,7 @@ import unittest
 
 from tools.robotcar_host import (
     FUNC_AUTO_REPORT,
+    FUNC_MOTOR,
     FUNC_MOTION,
     FUNC_REPORT_ENCODER,
     FUNC_REPORT_SPEED,
@@ -106,6 +107,19 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(decode_reply(can_beep)["name"], "can_rx_beep")
         self.assertEqual(decode_reply(can_beep)["value"], 1)
 
+    def test_decode_motor_pwm_reply(self):
+        payload = b"".join(
+            value.to_bytes(2, "little", signed=True)
+            for value in [1620, -1620, 3600, -3600]
+        )
+        motor = bytes([0xFF, PTO_REPLY_ID, 0x0B, FUNC_MOTOR]) + payload
+        motor += bytes([checksum(motor[2:])])
+
+        reply = decode_reply(motor)
+
+        self.assertEqual(reply["name"], "motor_pwm")
+        self.assertEqual(reply["pwm"], [1620, -1620, 3600, -3600])
+
     def test_decode_rejects_malformed_reply(self):
         with self.assertRaises(ProtocolError):
             decode_reply(bytes([0xFF, PTO_REPLY_ID, 0x03, FUNC_AUTO_REPORT, 0]))
@@ -126,6 +140,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "params")
+
+    def test_motor_state_parser_requests_motor_function(self):
+        args = build_parser().parse_args(["motor-state"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "motor-state")
 
 
 if __name__ == "__main__":

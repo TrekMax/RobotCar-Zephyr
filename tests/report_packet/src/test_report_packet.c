@@ -157,6 +157,29 @@ ZTEST(report_packet, test_pid_packet_packs_scaled_gain_values)
 	assert_checksum_valid(packet, len);
 }
 
+ZTEST(report_packet, test_motor_pwm_packet_packs_four_signed_values)
+{
+	const int16_t pwm[4] = { 1620, -1620, 3600, -3600 };
+	uint8_t packet[16];
+
+	const int len = robotcar_report_pack_motor_pwm(pwm, packet, sizeof(packet));
+
+	zassert_equal(len, 13);
+	zassert_equal(packet[0], ROBOTCAR_PTO_HEAD);
+	zassert_equal(packet[1], ROBOTCAR_PTO_REPLY_ID);
+	zassert_equal(packet[2], 0x0b);
+	zassert_equal(packet[3], ROBOTCAR_FUNC_MOTOR);
+	zassert_equal(packet[4], 0x54);
+	zassert_equal(packet[5], 0x06);
+	zassert_equal(packet[6], 0xac);
+	zassert_equal(packet[7], 0xf9);
+	zassert_equal(packet[8], 0x10);
+	zassert_equal(packet[9], 0x0e);
+	zassert_equal(packet[10], 0xf0);
+	zassert_equal(packet[11], 0xf1);
+	assert_checksum_valid(packet, len);
+}
+
 ZTEST(report_packet, test_invalid_arguments_are_rejected)
 {
 	uint8_t packet[23];
@@ -174,6 +197,7 @@ ZTEST(report_packet, test_invalid_arguments_are_rejected)
 	zassert_equal(robotcar_report_pack_pid(ROBOTCAR_FUNC_BEEP, NULL, packet,
 					      sizeof(packet)),
 		      -1);
+	zassert_equal(robotcar_report_pack_motor_pwm(NULL, packet, sizeof(packet)), -1);
 }
 
 ZTEST_SUITE(report_packet, NULL, NULL, NULL, NULL, NULL);
