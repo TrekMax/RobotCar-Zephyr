@@ -13,6 +13,7 @@ target_sources(app PRIVATE
 	src/main.c
 	src/robotcar_zephyr_io.c
 	app/core/protocol.c
+	app/core/report_packet.c
 	app/core/pid.c
 	app/core/motion.c
 	app/core/sbus.c
