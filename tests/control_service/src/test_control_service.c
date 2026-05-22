@@ -1,0 +1,70 @@
+#include <zephyr/ztest.h>
+
+#include "robotcar/control_service.h"
+
+#define EPSILON 0.001f
+
+ZTEST(control_service, test_init_uses_settings_pid_gains)
+{
+	struct robotcar_settings settings;
+	struct robotcar_control_service service;
+
+	robotcar_settings_defaults(&settings);
+	settings.motor_pid.kp = 1.2f;
+	robotcar_control_service_init(&service, &settings);
+
+	zassert_equal(service.car_type, ROBOTCAR_CAR_MECANUM);
+	zassert_within(service.motor_pid[0].kp, 1.2f, EPSILON);
+	zassert_within(service.motor_pid[3].ki, ROBOTCAR_PID_DEF_KI, EPSILON);
+}
+
+ZTEST(control_service, test_set_motion_updates_wheel_targets)
+{
+	struct robotcar_control_service service;
+
+	robotcar_control_service_init(&service, NULL);
+	zassert_ok(robotcar_control_service_set_motion(
+		&service, (struct robotcar_motion_command){ .vx = 500 }));
+
+	for (int i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
+		zassert_within(service.wheel_target[i], 500.0f, EPSILON);
+	}
+}
+
+ZTEST(control_service, test_encoder_update_runs_incremental_pid)
+{
+	struct robotcar_control_service service;
+	int16_t pwm[ROBOTCAR_MOTION_MOTOR_COUNT];
+	const float target[ROBOTCAR_MOTION_MOTOR_COUNT] = {100.0f, 0.0f, 0.0f,
+							   0.0f};
+	const int32_t offsets[ROBOTCAR_MOTION_MOTOR_COUNT] = {0};
+
+	robotcar_control_service_init(&service, NULL);
+	zassert_ok(robotcar_control_service_set_wheel_targets(&service, target));
+	zassert_ok(robotcar_control_service_update_from_encoders(&service, offsets,
+								 100.0f, pwm));
+
+	zassert_true(pwm[0] > 0);
+	zassert_equal(pwm[1], 0);
+}
+
+ZTEST(control_service, test_sunrise_pid_output_uses_smaller_limit)
+{
+	struct robotcar_settings settings;
+	struct robotcar_control_service service;
+	int16_t pwm[ROBOTCAR_MOTION_MOTOR_COUNT];
+	const float target[ROBOTCAR_MOTION_MOTOR_COUNT] = {10000.0f, 0.0f, 0.0f,
+							   0.0f};
+	const int32_t offsets[ROBOTCAR_MOTION_MOTOR_COUNT] = {0};
+
+	robotcar_settings_defaults(&settings);
+	robotcar_settings_apply_car_type(&settings, ROBOTCAR_CAR_SUNRISE);
+	robotcar_control_service_init(&service, &settings);
+	zassert_ok(robotcar_control_service_set_wheel_targets(&service, target));
+	zassert_ok(robotcar_control_service_update_from_encoders(&service, offsets,
+								 100.0f, pwm));
+
+	zassert_equal(pwm[0], (int16_t)ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE);
+}
+
+ZTEST_SUITE(control_service, NULL, NULL, NULL, NULL, NULL);
