@@ -71,3 +71,5 @@
 - 车轮悬空条件下已人工确认 M1-M4 `+30%` 短脉冲均有转动，方向和通道符合预期；当前电机开环 PWM 验收通过。
 - 已增加上位机 `encoder-state` 和 `speed-state` 查询命令；固件通过 TIM2/TIM4/TIM5/TIM3 QDEC 每 10 ms 更新编码器累计值和速度快照。
 - `motion --vx --vy --vz` 已恢复为编码器反馈闭环：运动命令设置目标轮速，10 ms tick 用 PID 输出并补电机死区；`motor` 开环命令和 `stop` 会退出闭环并清零 PWM。
+- 已烧录闭环版本并在车轮悬空条件下复测：`version` 返回 `V3.5`，空闲 `encoder-state`、`motor-state`、`speed-state` 均为 0；M1-M4 `+25%` 开环短脉冲均能触发对应编码器计数变化。
+- 闭环 `motion --vx 100 --vy 0 --vz 0` 短测返回 `speed vx=137`，编码器四路同步增加；`motion --vx 0 --vy 100 --vz 0` 返回 `vy=68`；`motion --vx 0 --vy 0 --vz 1000` 返回 `vz=751`，编码器方向为 `[-, -, +, +]`。每次 `stop` 后 `motor-state` 回到 `[0, 0, 0, 0]`。
