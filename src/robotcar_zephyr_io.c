@@ -110,7 +110,17 @@ static void reset_state(void *user)
 	printk("reset state\n");
 }
 
-static void request_data(void *user, uint8_t request, uint8_t param)
+static int pack_u8_reply(uint8_t function, uint8_t value, uint8_t *packet,
+			 size_t packet_size)
+{
+	const uint8_t payload[1] = { value };
+
+	return robotcar_protocol_pack_serial(ROBOTCAR_PTO_REPLY_ID, function, payload,
+					     sizeof(payload), packet, packet_size);
+}
+
+static void request_data(void *user, uint8_t request, uint8_t param,
+			 const struct robotcar_settings *settings)
 {
 	struct robotcar_zephyr_io_state *state = user;
 	uint8_t packet[ROBOTCAR_PROTOCOL_MAX_PAYLOAD + 5u];
@@ -130,6 +140,39 @@ static void request_data(void *user, uint8_t request, uint8_t param)
 	case ROBOTCAR_FUNC_REPORT_ENCODER:
 		len = robotcar_report_pack_encoder(state->report_snapshot.encoder, packet,
 						   sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_SET_MOTOR_PID:
+		if (settings != NULL) {
+			len = robotcar_report_pack_pid(ROBOTCAR_FUNC_SET_MOTOR_PID,
+						      &settings->motor_pid, packet,
+						      sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_SET_YAW_PID:
+		if (settings != NULL) {
+			len = robotcar_report_pack_pid(ROBOTCAR_FUNC_SET_YAW_PID,
+						      &settings->yaw_pid, packet,
+						      sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_CAR_TYPE:
+		if (settings != NULL) {
+			len = robotcar_report_pack_car_type(settings->car_type, packet,
+							   sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_CAN_RX_BEEP:
+		len = pack_u8_reply(ROBOTCAR_FUNC_CAN_RX_BEEP,
+				    state->can_rx_beep ? 1u : 0u, packet,
+				    sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_OLED_FLAG:
+		len = pack_u8_reply(ROBOTCAR_FUNC_OLED_FLAG, state->oled_flag, packet,
+				    sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_TEST_MODE:
+		len = pack_u8_reply(ROBOTCAR_FUNC_TEST_MODE, state->test_mode, packet,
+				    sizeof(packet));
 		break;
 	default:
 		printk("request data func=0x%02x param=%u unsupported\n", request, param);

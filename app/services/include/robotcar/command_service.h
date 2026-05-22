@@ -35,7 +35,8 @@ struct robotcar_command_io {
 	void (*set_car_run)(void *user, uint8_t state, uint16_t speed,
 			    bool yaw_adjust);
 	void (*reset_state)(void *user);
-	void (*request_data)(void *user, uint8_t request, uint8_t param);
+	void (*request_data)(void *user, uint8_t request, uint8_t param,
+			     const struct robotcar_settings *settings);
 	void (*set_can_rx_beep)(void *user, bool enabled);
 	void (*set_oled_flag)(void *user, uint8_t flag);
 	void (*reset_flash)(void *user);

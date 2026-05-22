@@ -306,7 +306,7 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		}
 		if (service->io.request_data != NULL) {
 			service->io.request_data(service->io.user, frame->payload[0],
-						frame->payload[1]);
+						frame->payload[1], &service->settings);
 		}
 		return ROBOTCAR_COMMAND_OK;
 
