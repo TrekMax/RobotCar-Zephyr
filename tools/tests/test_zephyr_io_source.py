@@ -35,6 +35,14 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_control_service_update_from_encoders", source)
         self.assertIn("robotcar_motor_pwm_apply_dead_zone", source)
 
+    def test_tick_applies_motion_safety_watchdog(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar_motion_safety_arm", source)
+        self.assertIn("robotcar_motion_safety_disarm", source)
+        self.assertIn("robotcar_motion_safety_tick", source)
+        self.assertIn("handle_motion_safety_event", source)
+
 
 if __name__ == "__main__":
     unittest.main()
