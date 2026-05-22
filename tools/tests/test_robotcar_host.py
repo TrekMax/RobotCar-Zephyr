@@ -147,6 +147,18 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "motor-state")
 
+    def test_encoder_state_parser_requests_encoder_function(self):
+        args = build_parser().parse_args(["encoder-state"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "encoder-state")
+
+    def test_speed_state_parser_requests_speed_function(self):
+        args = build_parser().parse_args(["speed-state"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "speed-state")
+
 
 if __name__ == "__main__":
     unittest.main()
