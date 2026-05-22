@@ -341,9 +341,28 @@ def _read_for(
     ser,
     expected_functions: set[int] | None = None,
 ) -> int:
+    reply = _read_matching_reply(args, ser, expected_functions)
+    if reply is None:
+        return 2
+    print(_format_reply(reply), flush=True)
+    if getattr(args, "monitor", False):
+        seen = 1
+        while True:
+            reply = _read_matching_reply(args, ser, expected_functions)
+            if reply is None:
+                return 0 if seen else 2
+            print(_format_reply(reply), flush=True)
+            seen += 1
+    return 0
+
+
+def _read_matching_reply(
+    args: argparse.Namespace,
+    ser,
+    expected_functions: set[int] | None = None,
+) -> dict[str, object] | None:
     parser = FrameParser()
     deadline = time.monotonic() + args.timeout
-    seen = 0
     while time.monotonic() < deadline:
         data = ser.read(64)
         if not data:
@@ -352,11 +371,8 @@ def _read_for(
             reply = decode_reply(frame["raw"])
             if not reply_matches(reply, expected_functions):
                 continue
-            print(_format_reply(reply), flush=True)
-            seen += 1
-            if not getattr(args, "monitor", False):
-                return 0
-    return 0 if seen else 2
+            return reply
+    return None
 
 
 def _format_reply(reply: dict[str, object]) -> str:
@@ -395,6 +411,45 @@ def _format_reply(reply: dict[str, object]) -> str:
 
 def _request_frame(function: int, param: int = 0) -> bytes:
     return pack_frame(FUNC_REQUEST_DATA, bytes([function & 0xFF, param & 0xFF]))
+
+
+def _request_reply(
+    args: argparse.Namespace,
+    ser,
+    request_function: int,
+    expected_functions: set[int],
+) -> dict[str, object] | None:
+    ser.write(_request_frame(request_function, 0))
+    ser.flush()
+    return _read_matching_reply(args, ser, expected_functions)
+
+
+def format_trace_row(
+    elapsed_s: float,
+    target: tuple[int, int, int],
+    speed: dict[str, object] | None,
+    motor: dict[str, object] | None,
+    encoder: dict[str, object] | None,
+) -> str:
+    speed_values = [
+        int(speed.get("vx", 0)) if speed else 0,
+        int(speed.get("vy", 0)) if speed else 0,
+        int(speed.get("vz", 0)) if speed else 0,
+    ]
+    motor_values = list(motor.get("pwm", [0, 0, 0, 0])) if motor else [0, 0, 0, 0]
+    encoder_values = (
+        list(encoder.get("counts", [0, 0, 0, 0])) if encoder else [0, 0, 0, 0]
+    )
+    values: list[object] = [
+        f"{elapsed_s:.3f}",
+        target[0],
+        target[1],
+        target[2],
+        *speed_values,
+        *motor_values,
+        *encoder_values,
+    ]
+    return ",".join(str(value) for value in values)
 
 
 def _command_monitor(args: argparse.Namespace) -> int:
@@ -495,6 +550,53 @@ def _command_speed_state(args: argparse.Namespace) -> int:
     )
 
 
+def _command_motion_trace(args: argparse.Namespace) -> int:
+    if args.duration <= 0.0:
+        raise SystemExit("--duration must be > 0")
+    if args.interval <= 0.0:
+        raise SystemExit("--interval must be > 0")
+
+    target = (args.vx, args.vy, args.vz)
+    start = time.monotonic()
+    deadline = start + args.duration
+    next_sample = start
+    status = 0
+
+    print(
+        "t_s,target_vx,target_vy,target_vz,vx,vy,vz,"
+        "m1,m2,m3,m4,e1,e2,e3,e4",
+        flush=True,
+    )
+    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+        try:
+            while time.monotonic() < deadline:
+                ser.write(build_motion(args.vx, args.vy, args.vz, args.yaw_adjust))
+                ser.flush()
+                speed = _request_reply(
+                    args, ser, FUNC_AUTO_REPORT, {FUNC_REPORT_SPEED}
+                )
+                motor = _request_reply(args, ser, FUNC_MOTOR, {FUNC_MOTOR})
+                encoder = _request_reply(
+                    args, ser, FUNC_REPORT_ENCODER, {FUNC_REPORT_ENCODER}
+                )
+                if (speed is None) or (motor is None) or (encoder is None):
+                    status = 2
+                print(
+                    format_trace_row(
+                        time.monotonic() - start, target, speed, motor, encoder
+                    ),
+                    flush=True,
+                )
+                next_sample += args.interval
+                delay = next_sample - time.monotonic()
+                if delay > 0.0:
+                    time.sleep(delay)
+        finally:
+            ser.write(pack_frame(FUNC_RESET_STATE, bytes([SAVE_VERIFY])))
+            ser.flush()
+    return status
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="/dev/ttyUSB0")
@@ -539,6 +641,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     speed_state = sub.add_parser("speed-state")
     speed_state.set_defaults(func=_command_speed_state)
+
+    trace = sub.add_parser("motion-trace")
+    trace.add_argument("--vx", type=int, required=True)
+    trace.add_argument("--vy", type=int, required=True)
+    trace.add_argument("--vz", type=int, required=True)
+    trace.add_argument("--duration", type=float, default=2.0)
+    trace.add_argument("--interval", type=float, default=0.1)
+    trace.add_argument("--yaw-adjust", action="store_true")
+    trace.set_defaults(func=_command_motion_trace)
 
     stop = sub.add_parser("stop")
     stop.set_defaults(func=_command_stop)
