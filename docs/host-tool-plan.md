@@ -76,3 +76,5 @@
 - 闭环 `motion --vx 100 --vy 0 --vz 0` 短测返回 `speed vx=137`，编码器四路同步增加；`motion --vx 0 --vy 100 --vz 0` 返回 `vy=68`；`motion --vx 0 --vy 0 --vz 1000` 返回 `vz=751`，编码器方向为 `[-, -, +, +]`。每次 `stop` 后 `motor-state` 回到 `[0, 0, 0, 0]`。
 - 新增运动安全保护：非零 `motion` 命令 500 ms 内未刷新会自动停车；高 PWM 持续 300 ms 且对应编码器无有效变化时判定失速并停车。`motor` 开环、`stop` 和复位会解除闭环安全窗口。
 - 新增 `motion-trace`：单次串口会话中按间隔重复发送 `motion`，并采集 `speed-state`、`motor-state`、`encoder-state` 合并成 CSV；命令结束或异常时自动发送 `stop`。
+- 已烧录运动安全版本并复测：单次 `motion --vx 100 --vy 0 --vz 0` 后等待 0.75 s，`motor-state` 与 `speed-state` 均自动回到 0，编码器保留短运行累计值。
+- 已验证 `motion-trace --vx 100 --vy 0 --vz 0 --duration 0.8 --interval 0.2` 能连续输出 CSV，结束后 `motor-state` 和 `speed-state` 自动归零。悬空采集中存在 PID 反向修正，下一阶段需围绕该 trace 数据调小超调和耦合。
