@@ -277,7 +277,7 @@ def _send_and_optionally_wait(
         ser.flush()
         if getattr(args, "wait", False):
             return _read_for(args, ser, expected_functions=expected_functions)
-    print("sent", frame.hex(" "))
+    print("sent", frame.hex(" "), flush=True)
     return 0
 
 
@@ -297,7 +297,7 @@ def _read_for(
             reply = decode_reply(frame["raw"])
             if not reply_matches(reply, expected_functions):
                 continue
-            print(_format_reply(reply))
+            print(_format_reply(reply), flush=True)
             seen += 1
             if not getattr(args, "monitor", False):
                 return 0
