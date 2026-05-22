@@ -113,6 +113,27 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		}
 		return ROBOTCAR_COMMAND_OK;
 
+	case ROBOTCAR_FUNC_RGB_EFFECT:
+		if (frame->payload_len < 2u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.set_rgb_effect != NULL) {
+			service->io.set_rgb_effect(
+				service->io.user, frame->payload[0], frame->payload[1],
+				frame->payload_len >= 3u ? frame->payload[2] : 0u);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_RESET_STATE:
+		if (frame->payload_len < 1u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if ((frame->payload[0] == ROBOTCAR_SAVE_VERIFY) &&
+		    (service->io.reset_state != NULL)) {
+			service->io.reset_state(service->io.user);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
 	case ROBOTCAR_FUNC_MOTOR: {
 		if (frame->payload_len < 4u) {
 			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
@@ -133,6 +154,17 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		}
 		return ROBOTCAR_COMMAND_OK;
 	}
+
+	case ROBOTCAR_FUNC_CAR_RUN:
+		if (frame->payload_len < 4u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.set_car_run != NULL) {
+			service->io.set_car_run(service->io.user, frame->payload[1],
+					       read_le16(&frame->payload[2]),
+					       (frame->payload[0] & 0x80u) != 0u);
+		}
+		return ROBOTCAR_COMMAND_OK;
 
 	case ROBOTCAR_FUNC_MOTION: {
 		if (frame->payload_len < 7u) {
@@ -267,6 +299,66 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		}
 		return send_bus_packet(service, packet, (size_t)len);
 	}
+
+	case ROBOTCAR_FUNC_REQUEST_DATA:
+		if (frame->payload_len < 2u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.request_data != NULL) {
+			service->io.request_data(service->io.user, frame->payload[0],
+						frame->payload[1]);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_CAN_RX_BEEP:
+		if (frame->payload_len < 1u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.set_can_rx_beep != NULL) {
+			service->io.set_can_rx_beep(service->io.user,
+						   frame->payload[0] != 0u);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_OLED_FLAG:
+		if (frame->payload_len < 1u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.set_oled_flag != NULL) {
+			service->io.set_oled_flag(service->io.user, frame->payload[0]);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_RESET_FLASH:
+		if (frame->payload_len < 1u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (frame->payload[0] == ROBOTCAR_SAVE_VERIFY) {
+			robotcar_settings_defaults(&service->settings);
+			if (service->io.reset_flash != NULL) {
+				service->io.reset_flash(service->io.user);
+			}
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_TEST_MODE:
+		if (frame->payload_len < 2u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if ((frame->payload[1] == ROBOTCAR_SAVE_VERIFY) &&
+		    (service->io.set_test_mode != NULL)) {
+			service->io.set_test_mode(service->io.user, frame->payload[0]);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_TEST_CLEAR_YAW:
+		if (frame->payload_len < 1u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if ((frame->payload[0] == 1u) && (service->io.clear_yaw != NULL)) {
+			service->io.clear_yaw(service->io.user);
+		}
+		return ROBOTCAR_COMMAND_OK;
 
 	default:
 		return ROBOTCAR_COMMAND_UNSUPPORTED;
