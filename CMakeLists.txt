@@ -6,4 +6,8 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(robotcar)
 
 target_include_directories(app PRIVATE app/core/include)
-target_sources(app PRIVATE src/main.c)
+target_sources(app PRIVATE
+	src/main.c
+	app/core/protocol.c
+	app/core/pid.c
+)

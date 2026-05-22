@@ -27,12 +27,13 @@ ZTEST(pid, test_incremental_pid_matches_legacy_formula)
 			  ROBOTCAR_PID_DEF_KD);
 	robotcar_pid_set_target(&pid, 100.0f);
 
-	zassert_within(robotcar_pid_incremental_update(
-			       &pid, 40.0f, ROBOTCAR_PID_OUTPUT_LIMIT_NORMAL),
-		       81.6f, EPSILON);
-	zassert_within(robotcar_pid_incremental_update(
-			       &pid, 50.0f, ROBOTCAR_PID_OUTPUT_LIMIT_NORMAL),
-		       41.6f, EPSILON);
+	const float first = robotcar_pid_incremental_update(
+		&pid, 40.0f, ROBOTCAR_PID_OUTPUT_LIMIT_NORMAL);
+	const float second = robotcar_pid_incremental_update(
+		&pid, 50.0f, ROBOTCAR_PID_OUTPUT_LIMIT_NORMAL);
+
+	zassert_within(first, 81.6f, EPSILON);
+	zassert_within(second, 41.6f, EPSILON);
 }
 
 ZTEST(pid, test_incremental_pid_clamps_by_car_limit)
@@ -41,9 +42,10 @@ ZTEST(pid, test_incremental_pid_clamps_by_car_limit)
 
 	robotcar_pid_init(&pid, 10.0f, 0.0f, 0.0f);
 	robotcar_pid_set_target(&pid, 1000.0f);
-	zassert_within(robotcar_pid_incremental_update(
-			       &pid, 0.0f, ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE),
-		       ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE, EPSILON);
+	const float output = robotcar_pid_incremental_update(
+		&pid, 0.0f, ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE);
+
+	zassert_within(output, ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE, EPSILON);
 }
 
 ZTEST(pid, test_position_pid_applies_deadband_and_resets_integral)
@@ -55,8 +57,9 @@ ZTEST(pid, test_position_pid_applies_deadband_and_resets_integral)
 	(void)robotcar_pid_position_update(&pid, 0.0f);
 
 	robotcar_pid_set_target(&pid, 1020.0f);
-	zassert_within(robotcar_pid_position_update(&pid, 1000.0f), 0.0f,
-		       EPSILON);
+	const float output = robotcar_pid_position_update(&pid, 1000.0f);
+
+	zassert_within(output, 0.0f, EPSILON);
 	zassert_within(pid.integral, 0.0f, EPSILON);
 }
 
