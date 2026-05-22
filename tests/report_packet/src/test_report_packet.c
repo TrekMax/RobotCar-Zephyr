@@ -119,6 +119,44 @@ ZTEST(report_packet, test_attitude_packet_packs_scaled_radian_values)
 	assert_checksum_valid(packet, len);
 }
 
+ZTEST(report_packet, test_car_type_packet_packs_runtime_setting)
+{
+	uint8_t packet[8];
+	const int len = robotcar_report_pack_car_type(ROBOTCAR_CAR_SUNRISE, packet,
+						     sizeof(packet));
+
+	zassert_equal(len, 7);
+	zassert_equal(packet[1], ROBOTCAR_PTO_REPLY_ID);
+	zassert_equal(packet[2], 5);
+	zassert_equal(packet[3], ROBOTCAR_FUNC_CAR_TYPE);
+	zassert_equal(packet[4], ROBOTCAR_CAR_SUNRISE);
+	zassert_equal(packet[5], 0);
+	assert_checksum_valid(packet, len);
+}
+
+ZTEST(report_packet, test_pid_packet_packs_scaled_gain_values)
+{
+	uint8_t packet[12];
+	const struct robotcar_pid_gains gains = {
+		.kp = 1.25f,
+		.ki = 0.06f,
+		.kd = 0.5f,
+	};
+	const int len = robotcar_report_pack_pid(ROBOTCAR_FUNC_SET_MOTOR_PID, &gains,
+						packet, sizeof(packet));
+
+	zassert_equal(len, 11);
+	zassert_equal(packet[2], 9);
+	zassert_equal(packet[3], ROBOTCAR_FUNC_SET_MOTOR_PID);
+	zassert_equal(packet[4], 0xe2);
+	zassert_equal(packet[5], 0x04);
+	zassert_equal(packet[6], 0x3c);
+	zassert_equal(packet[7], 0x00);
+	zassert_equal(packet[8], 0xf4);
+	zassert_equal(packet[9], 0x01);
+	assert_checksum_valid(packet, len);
+}
+
 ZTEST(report_packet, test_invalid_arguments_are_rejected)
 {
 	uint8_t packet[23];
@@ -133,6 +171,9 @@ ZTEST(report_packet, test_invalid_arguments_are_rejected)
 						  sizeof(packet)),
 		      -1);
 	zassert_equal(robotcar_report_pack_attitude(NULL, packet, sizeof(packet)), -1);
+	zassert_equal(robotcar_report_pack_pid(ROBOTCAR_FUNC_BEEP, NULL, packet,
+					      sizeof(packet)),
+		      -1);
 }
 
 ZTEST_SUITE(report_packet, NULL, NULL, NULL, NULL, NULL);

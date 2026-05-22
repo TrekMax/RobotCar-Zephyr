@@ -72,12 +72,29 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 
 - 版本：`FF FB 05 51 major minor checksum`。
 - 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`，`Vx/Vy/Vz` 为 16 位小端有符号值，`voltage` 为旧固件 `Bat_Voltage_Z10()` 的 8 位结果。
-- 车型：`FF FB 05 15 car_type 00 checksum`。
+- 车型：`FF FB 05 15 car_type 00 checksum`，`car_type` 与 `robotcar_car_type` 枚举一致。
 - 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端。
 - MPU9250 原始值：`FF FB 15 0B gyro[3] accel[3] compass[3] checksum`，每项 16 位小端有符号值。
 - ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为浮点传感器值乘 1000 后的 16 位小端有符号值。
 - IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。
-- PID：P/I/D 按实际值乘 1000 后以 16 位小端返回。
+- PID：`FF FB 09 func P_L P_H I_L I_H D_L D_H checksum`，`func` 为 `0x13` 或 `0x14`，P/I/D 按实际值乘 1000 后以 16 位小端返回。
+- 单字节运行状态：`FF FB 04 func value checksum`，用于 `FUNC_CAN_RX_BEEP`、`FUNC_OLED_FLAG`、`FUNC_TESE_MODE` 等运行时开关或状态。
+
+## 请求数据
+
+主控通过 `FUNC_REQUEST_DATA` 请求状态：`FF FC 05 50 target_func param checksum`。当前必须支持：
+
+| target_func | 返回功能号 | 返回内容 |
+| --- | --- | --- |
+| `0x51` | `FUNC_VERSION` | 固件主/次版本 |
+| `0x01` | `FUNC_REPORT_SPEED` | 当前速度快照，兼容旧固件行为 |
+| `0x0D` | `FUNC_REPORT_ENCODER` | 编码器快照 |
+| `0x13` | `FUNC_SET_MOTOR_PID` | 电机 PID |
+| `0x14` | `FUNC_SET_YAW_PID` | 偏航 PID |
+| `0x15` | `FUNC_CAR_TYPE` | 当前车型 |
+| `0x60` | `FUNC_CAN_RX_BEEP` | CAN 收包蜂鸣开关 |
+| `0x70` | `FUNC_OLED_FLAG` | OLED 显示页 |
+| `0xA1` | `FUNC_TESE_MODE` | 测试模式 |
 
 自动上报线程应复用平台无关 `report_packet` 打包函数，再由 Zephyr 适配层选择 UART 或 CAN 发送；打包函数不得访问传感器、串口或全局硬件状态。
 
