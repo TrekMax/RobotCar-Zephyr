@@ -12,8 +12,10 @@ target_include_directories(app PRIVATE
 target_sources(app PRIVATE
 	src/main.c
 	src/robotcar_zephyr_io.c
+	src/robotcar_motor_pwm.c
 	app/core/protocol.c
 	app/core/report_packet.c
+	app/core/motor_pwm.c
 	app/core/pid.c
 	app/core/motion.c
 	app/core/sbus.c

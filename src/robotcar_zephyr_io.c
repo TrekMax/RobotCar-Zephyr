@@ -1,6 +1,7 @@
 #include "robotcar_zephyr_io.h"
 
 #include "robotcar/rgb.h"
+#include "robotcar_motor_pwm.h"
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
@@ -56,6 +57,7 @@ static void set_beep(void *user, uint16_t duration_ms)
 static void set_motor_pwm(void *user, const int16_t pwm[4])
 {
 	ARG_UNUSED(user);
+	(void)robotcar_zephyr_motor_pwm_set(pwm);
 	printk("motor pwm %d %d %d %d\n", pwm[0], pwm[1], pwm[2], pwm[3]);
 }
 
@@ -273,6 +275,7 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	}
 
 	robotcar_rgb_init(&io_state.rgb);
+	(void)robotcar_zephyr_motor_pwm_init();
 	*io = (struct robotcar_command_io){
 		.user = &io_state,
 		.set_auto_report = set_auto_report,

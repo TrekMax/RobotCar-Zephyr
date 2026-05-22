@@ -49,7 +49,51 @@
 		host-uart = &usart1;
 		sbus-uart = &usart2;
 		servo-uart = &usart3;
+		motor-m1a = &motor_m1a;
+		motor-m1b = &motor_m1b;
+		motor-m2a = &motor_m2a;
+		motor-m2b = &motor_m2b;
+		motor-m3a = &motor_m3a;
+		motor-m3b = &motor_m3b;
+		motor-m4a = &motor_m4a;
+		motor-m4b = &motor_m4b;
 		watchdog0 = &iwdg;
+	};
+
+	motor_pwm_outputs {
+		compatible = "pwm-leds";
+
+		motor_m1a: motor_m1a {
+			pwms = <&pwm8 1 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m1b: motor_m1b {
+			pwms = <&pwm8 2 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m2a: motor_m2a {
+			pwms = <&pwm8 3 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m2b: motor_m2b {
+			pwms = <&pwm8 4 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m3a: motor_m3a {
+			pwms = <&pwm1 4 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m3b: motor_m3b {
+			pwms = <&pwm1 1 50000 PWM_POLARITY_NORMAL>;
+		};
+
+		motor_m4a: motor_m4a {
+			pwms = <&pwm1 2 50000 STM32_PWM_COMPLEMENTARY>;
+		};
+
+		motor_m4b: motor_m4b {
+			pwms = <&pwm1 3 50000 STM32_PWM_COMPLEMENTARY>;
+		};
 	};
 };
 
@@ -95,6 +139,32 @@
 	pinctrl-names = "default";
 	current-speed = <115200>;
 	status = "okay";
+};
+
+&timers1 {
+	status = "okay";
+
+	pwm1: pwm {
+		pinctrl-0 = <&tim1_ch1_remap1_pwm_out_pa8
+			     &tim1_ch4_remap1_pwm_out_pa11
+			     &tim1_ch2n_remap1_pwm_out_pb0
+			     &tim1_ch3n_remap1_pwm_out_pb1>;
+		pinctrl-names = "default";
+		status = "okay";
+	};
+};
+
+&timers8 {
+	status = "okay";
+
+	pwm8: pwm {
+		pinctrl-0 = <&tim8_ch1_pwm_out_pc6
+			     &tim8_ch2_pwm_out_pc7
+			     &tim8_ch3_pwm_out_pc8
+			     &tim8_ch4_pwm_out_pc9>;
+		pinctrl-names = "default";
+		status = "okay";
+	};
 };
 
 &i2c2 {
