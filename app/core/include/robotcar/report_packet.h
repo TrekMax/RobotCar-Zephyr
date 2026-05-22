@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "robotcar/settings.h"
+
 struct robotcar_report_speed {
 	int16_t vx;
 	int16_t vy;
@@ -34,5 +36,10 @@ int robotcar_report_pack_imu_raw(uint8_t function,
 				 uint8_t *out, size_t out_size);
 int robotcar_report_pack_attitude(const struct robotcar_report_attitude *attitude,
 				  uint8_t *out, size_t out_size);
+int robotcar_report_pack_car_type(enum robotcar_car_type car_type, uint8_t *out,
+				  size_t out_size);
+int robotcar_report_pack_pid(uint8_t function,
+			     const struct robotcar_pid_gains *gains, uint8_t *out,
+			     size_t out_size);
 
 #endif

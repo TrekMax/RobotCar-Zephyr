@@ -2,12 +2,15 @@
 
 #include "robotcar/protocol.h"
 
+static void write_le_u16(uint8_t *out, uint16_t value)
+{
+	out[0] = (uint8_t)(value & 0xffu);
+	out[1] = (uint8_t)(value >> 8);
+}
+
 static void write_le16(uint8_t *out, int16_t value)
 {
-	const uint16_t raw = (uint16_t)value;
-
-	out[0] = (uint8_t)(raw & 0xffu);
-	out[1] = (uint8_t)(raw >> 8);
+	write_le_u16(out, (uint16_t)value);
 }
 
 static void write_le32(uint8_t *out, int32_t value)
@@ -105,4 +108,35 @@ int robotcar_report_pack_attitude(const struct robotcar_report_attitude *attitud
 
 	return pack_reply(ROBOTCAR_FUNC_REPORT_IMU_ATT, payload, sizeof(payload), out,
 			  out_size);
+}
+
+int robotcar_report_pack_car_type(enum robotcar_car_type car_type, uint8_t *out,
+				  size_t out_size)
+{
+	const uint8_t payload[2] = { (uint8_t)car_type, 0u };
+
+	if (!robotcar_settings_valid_car_type(car_type)) {
+		return -1;
+	}
+
+	return pack_reply(ROBOTCAR_FUNC_CAR_TYPE, payload, sizeof(payload), out,
+			  out_size);
+}
+
+int robotcar_report_pack_pid(uint8_t function,
+			     const struct robotcar_pid_gains *gains, uint8_t *out,
+			     size_t out_size)
+{
+	uint8_t payload[6];
+
+	if ((gains == NULL) || ((function != ROBOTCAR_FUNC_SET_MOTOR_PID) &&
+				(function != ROBOTCAR_FUNC_SET_YAW_PID))) {
+		return -1;
+	}
+
+	write_le_u16(&payload[0], robotcar_settings_encode_gain(gains->kp));
+	write_le_u16(&payload[2], robotcar_settings_encode_gain(gains->ki));
+	write_le_u16(&payload[4], robotcar_settings_encode_gain(gains->kd));
+
+	return pack_reply(function, payload, sizeof(payload), out, out_size);
 }
