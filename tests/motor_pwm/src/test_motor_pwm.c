@@ -30,4 +30,25 @@ ZTEST(motor_pwm, test_command_is_clamped_to_period)
 	zassert_equal(pair.reverse, ROBOTCAR_MOTOR_PWM_MAX_PULSE);
 }
 
+ZTEST(motor_pwm, test_legacy_m1_m2_direction_is_inverted)
+{
+	struct robotcar_motor_pwm_pair pair =
+		robotcar_motor_pwm_split_for_motor(0, 1000);
+
+	zassert_equal(pair.forward, 0);
+	zassert_equal(pair.reverse, 1000);
+
+	pair = robotcar_motor_pwm_split_for_motor(1, -1000);
+	zassert_equal(pair.forward, 1000);
+	zassert_equal(pair.reverse, 0);
+
+	pair = robotcar_motor_pwm_split_for_motor(2, 1000);
+	zassert_equal(pair.forward, 1000);
+	zassert_equal(pair.reverse, 0);
+
+	pair = robotcar_motor_pwm_split_for_motor(3, -1000);
+	zassert_equal(pair.forward, 0);
+	zassert_equal(pair.reverse, 1000);
+}
+
 ZTEST_SUITE(motor_pwm, NULL, NULL, NULL, NULL, NULL);
