@@ -174,6 +174,7 @@ ZTEST(command_service, test_motor_command_scales_percent_to_pwm)
 	};
 
 	setup_service(&service, &fake);
+	robotcar_settings_apply_car_type(&service.settings, ROBOTCAR_CAR_MECANUM);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &frame),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.pwm[0], 3600);
@@ -182,7 +183,7 @@ ZTEST(command_service, test_motor_command_scales_percent_to_pwm)
 	zassert_equal(fake.pwm[3], -2600);
 }
 
-ZTEST(command_service, test_motor_command_adds_default_dead_zone)
+ZTEST(command_service, test_motor_command_adds_mecanum_dead_zone)
 {
 	struct robotcar_command_service service;
 	struct fake_io fake;
@@ -193,6 +194,7 @@ ZTEST(command_service, test_motor_command_adds_default_dead_zone)
 	};
 
 	setup_service(&service, &fake);
+	robotcar_settings_apply_car_type(&service.settings, ROBOTCAR_CAR_MECANUM);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &frame),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.pwm[0], 1620);
@@ -212,7 +214,6 @@ ZTEST(command_service, test_motor_command_uses_sunrise_dead_zone)
 	};
 
 	setup_service(&service, &fake);
-	robotcar_settings_apply_car_type(&service.settings, ROBOTCAR_CAR_SUNRISE);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &frame),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.pwm[0], 2800);

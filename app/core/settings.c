@@ -30,6 +30,13 @@ static struct robotcar_pid_gains sunrise_motor_gains(void)
 	};
 }
 
+static struct robotcar_pid_gains default_motor_gains_for(
+	enum robotcar_car_type car_type)
+{
+	return (car_type == ROBOTCAR_CAR_SUNRISE) ? sunrise_motor_gains() :
+						    default_motor_gains();
+}
+
 static struct robotcar_pid_gains default_yaw_gains(void)
 {
 	return (struct robotcar_pid_gains){
@@ -47,9 +54,9 @@ void robotcar_settings_defaults(struct robotcar_settings *settings)
 
 	*settings = (struct robotcar_settings){
 		.version = ROBOTCAR_SETTINGS_VERSION,
-		.car_type = ROBOTCAR_CAR_MECANUM,
+		.car_type = ROBOTCAR_DEFAULT_CAR_TYPE,
 		.auto_report = true,
-		.motor_pid = default_motor_gains(),
+		.motor_pid = default_motor_gains_for(ROBOTCAR_DEFAULT_CAR_TYPE),
 		.yaw_pid = default_yaw_gains(),
 		.ackerman_default_angle = ROBOTCAR_ACKERMAN_DEFAULT_ANGLE,
 		.test_mode = 0,
@@ -83,10 +90,10 @@ void robotcar_settings_sanitize(struct robotcar_settings *settings)
 
 	settings->version = ROBOTCAR_SETTINGS_VERSION;
 	if (!robotcar_settings_valid_car_type(settings->car_type)) {
-		settings->car_type = ROBOTCAR_CAR_MECANUM;
+		settings->car_type = ROBOTCAR_DEFAULT_CAR_TYPE;
 	}
 	if (!gains_are_valid(settings->motor_pid)) {
-		settings->motor_pid = default_motor_gains();
+		settings->motor_pid = default_motor_gains_for(settings->car_type);
 	}
 	if (!gains_are_valid(settings->yaw_pid)) {
 		settings->yaw_pid = default_yaw_gains();

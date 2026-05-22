@@ -38,6 +38,7 @@
 PWM 最大计数为 `3600`。非 Sunrise 车型死区补偿为 `1600`，Sunrise 为 `2000`。
 为兼容旧固件 `Motor_Set_Pwm()`，M1/M2 在最终输出到 A/B 通道前会反向，M3/M4 保持原方向。
 Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 timer clock source；TIM8 必须在板级 DTS 中显式配置 `STM32_SRC_TIMPCLK2`，否则 `pwm8` 设备不会初始化，M1/M2 无实际输出。
+当前实测板卡原固件车型为 Sunrise（`car_type=6`），Zephyr 默认设置与此保持一致；需要适配其他车型时通过上位机车型命令切换。
 
 ## 编码器
 
