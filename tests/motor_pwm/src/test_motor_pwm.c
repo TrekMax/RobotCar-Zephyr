@@ -1,0 +1,33 @@
+#include <zephyr/ztest.h>
+
+#include "robotcar/motor_pwm.h"
+
+ZTEST(motor_pwm, test_positive_command_drives_forward_channel)
+{
+	const struct robotcar_motor_pwm_pair pair = robotcar_motor_pwm_split(1200);
+
+	zassert_equal(pair.forward, 1200);
+	zassert_equal(pair.reverse, 0);
+}
+
+ZTEST(motor_pwm, test_negative_command_drives_reverse_channel)
+{
+	const struct robotcar_motor_pwm_pair pair = robotcar_motor_pwm_split(-800);
+
+	zassert_equal(pair.forward, 0);
+	zassert_equal(pair.reverse, 800);
+}
+
+ZTEST(motor_pwm, test_command_is_clamped_to_period)
+{
+	struct robotcar_motor_pwm_pair pair = robotcar_motor_pwm_split(5000);
+
+	zassert_equal(pair.forward, ROBOTCAR_MOTOR_PWM_MAX_PULSE);
+	zassert_equal(pair.reverse, 0);
+
+	pair = robotcar_motor_pwm_split(-5000);
+	zassert_equal(pair.forward, 0);
+	zassert_equal(pair.reverse, ROBOTCAR_MOTOR_PWM_MAX_PULSE);
+}
+
+ZTEST_SUITE(motor_pwm, NULL, NULL, NULL, NULL, NULL);
