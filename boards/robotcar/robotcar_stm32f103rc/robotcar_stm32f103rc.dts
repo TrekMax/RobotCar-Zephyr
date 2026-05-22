@@ -155,6 +155,8 @@
 };
 
 &timers8 {
+	clocks = <&rcc STM32_CLOCK(APB2, 13)>,
+		 <&rcc STM32_SRC_TIMPCLK2 NO_SEL>;
 	status = "okay";
 
 	pwm8: pwm {
