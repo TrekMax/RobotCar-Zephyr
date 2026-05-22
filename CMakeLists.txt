@@ -17,6 +17,7 @@ target_sources(app PRIVATE
 	app/core/protocol.c
 	app/core/report_packet.c
 	app/core/motor_pwm.c
+	app/core/motion_safety.c
 	app/core/pid.c
 	app/core/motion.c
 	app/core/sbus.c
