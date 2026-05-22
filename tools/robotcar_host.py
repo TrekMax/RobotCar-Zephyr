@@ -477,6 +477,24 @@ def _command_motor_state(args: argparse.Namespace) -> int:
     )
 
 
+def _command_encoder_state(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(
+        args,
+        _request_frame(FUNC_REPORT_ENCODER, 0),
+        expected_functions={FUNC_REPORT_ENCODER},
+    )
+
+
+def _command_speed_state(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(
+        args,
+        _request_frame(FUNC_AUTO_REPORT, 0),
+        expected_functions={FUNC_REPORT_SPEED},
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="/dev/ttyUSB0")
@@ -515,6 +533,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     motor_state = sub.add_parser("motor-state")
     motor_state.set_defaults(func=_command_motor_state)
+
+    encoder_state = sub.add_parser("encoder-state")
+    encoder_state.set_defaults(func=_command_encoder_state)
+
+    speed_state = sub.add_parser("speed-state")
+    speed_state.set_defaults(func=_command_speed_state)
 
     stop = sub.add_parser("stop")
     stop.set_defaults(func=_command_stop)
