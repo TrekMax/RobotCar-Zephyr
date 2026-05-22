@@ -1,0 +1,66 @@
+# 硬件资源映射
+
+## MCU 与时钟
+
+- MCU：STM32F103RCT6 / STM32F103RC，Cortex-M3。
+- Flash：256 KiB。
+- RAM：48 KiB。
+- HSE：8 MHz，目标系统时钟 72 MHz。
+- Zephyr 参考板：`stm32f103_mini`，实现时创建 `robotcar_stm32f103rc` 自定义板。
+
+## 通信外设
+
+| 功能 | 外设 | 引脚 | Zephyr 资源 |
+| --- | --- | --- | --- |
+| 上位机协议 | USART1 | PA9 TX, PA10 RX | `&usart1` |
+| SBUS/蓝牙 | USART2 | PA2 TX, PA3 RX | `&usart2` |
+| 总线舵机 | USART3 remap | PC10 TX, PC11 RX | `&usart3` remap |
+| CAN | CAN1 remap1 | PB9 TX, PB8 RX | `&can1` |
+| ICM20948 SPI | SPI2 | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | `&spi2` |
+| OLED/MPU I2C | I2C2 或 GPIO bitbang | PB10 SCL, PB11 SDA | 优先 `&i2c2` |
+| RGB SPI | SPI3 | PB5 MOSI | `&spi3`，需确认单线 TX/DMA |
+
+## 电机 PWM
+
+原固件使用 TIM8 和 TIM1 的 8 个比较通道输出双向 PWM。逻辑映射以寄存器写入为准，旧头文件中的 `M1A/M2A` 命名与实际 timer 通道存在交叉，迁移时必须用示波器或电机方向测试确认。
+
+| 逻辑输出 | 原寄存器 | 预期引脚 |
+| --- | --- | --- |
+| M1 A | TIM8 CCR1 | PC6 |
+| M1 B | TIM8 CCR2 | PC7 |
+| M2 A | TIM8 CCR3 | PC8 |
+| M2 B | TIM8 CCR4 | PC9 |
+| M3 A | TIM1 CCR4 | PA11 |
+| M3 B | TIM1 CCR1 | PA8 |
+| M4 A | TIM1 CCR2N | PB0 |
+| M4 B | TIM1 CCR3N | PB1 |
+
+PWM 最大计数为 `3600`。非 Sunrise 车型死区补偿为 `1600`，Sunrise 为 `2000`。
+
+## 编码器
+
+| 逻辑电机 | 原 timer | 引脚 | Zephyr 资源 |
+| --- | --- | --- | --- |
+| M1 | TIM2 remap1 | PA15, PB3 | `qdec` under `&timers2` |
+| M2 | TIM4 | PB6, PB7 | `qdec` under `&timers4` |
+| M3 | TIM5 | PA0, PA1 | `qdec` under `&timers5` |
+| M4 | TIM3 | PA6, PA7 | `qdec` under `&timers3` |
+
+编码器周期为 16 位，原固件每 10 ms 读取一次并将计数器重置到 `0x7fff`。Zephyr 迁移优先使用 `st,stm32-qdec`，若接口不能满足重置语义，再封装 STM32 LL 访问。
+
+## GPIO 与模拟量
+
+| 功能 | 引脚 | 说明 |
+| --- | --- | --- |
+| 电池 ADC | PC4 / ADC1 IN14 | 电压换算保持旧固件比例 |
+| 蜂鸣器 | PC5 | 高电平开启 |
+| 状态 LED | PC13 | 原固件高电平开启 |
+| 扩展 LED | PA12 | 系统使能状态 |
+| KEY1 | PD2 | 支持短按和 10 秒长按 |
+| PWM 舵机 J1-J4 | PC3, PC2, PC1, PC0 | 原固件 TIM7 10 us 软件 PWM |
+
+## 待确认点
+
+- RGB 使用 SPI3/PB5 发送类 WS2812 时序，需确认 Zephyr SPI 驱动是否支持所需单线 TX 和 DMA 时序。
+- TIM1 互补输出 `CH2N/CH3N` 的 devicetree PWM 表达需要验证，必要时使用 STM32 LL 适配。
+- MPU9250 当前使用 GPIO bitbang I2C，迁移时优先使用 Zephyr I2C2，但要确认上拉和总线速度。

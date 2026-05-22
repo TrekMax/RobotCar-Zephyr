@@ -1,0 +1,85 @@
+# 通信协议设计
+
+本项目必须兼容现有固件通信协议。协议核心模块应为平台无关代码，并通过单元测试覆盖正常帧、半帧、错帧、校验失败、超长帧和连续帧。
+
+## 串口帧格式
+
+USART1 默认 `115200 8N1`。
+
+| 字节 | 名称 | 说明 |
+| --- | --- | --- |
+| 0 | 帧头 | 固定 `0xFF` |
+| 1 | 设备 ID | 主控下发为 `0xFC` |
+| 2 | 长度 | 从长度字节到校验字节的字节数，即整包长度减 2 |
+| 3 | 功能号 | 见功能号表 |
+| 4..N-2 | 参数 | 多字节值使用小端序 |
+| N-1 | 校验和 | 字节 2 到 N-2 累加后取低 8 位 |
+
+底板返回包设备 ID 为 `0xFB`，即 `PTO_DEVICE_ID - 1`。
+
+## CAN 帧格式
+
+CAN1 默认 `1 Mbps`，标准帧 ID `0x000F`，DLC 固定为 8。
+
+| 字节 | 名称 | 说明 |
+| --- | --- | --- |
+| 0 | 设备 ID | 固定 `0xFC` |
+| 1 | 功能号 | 与串口功能号一致 |
+| 2..6 | 参数 | 最多 5 字节 |
+| 7 | 校验和 | 字节 1 到 6 累加后取低 8 位 |
+
+CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按旧逻辑乘以 10。
+
+## 功能号
+
+| 功能号 | 名称 | 说明 |
+| --- | --- | --- |
+| `0x01` | `FUNC_AUTO_REPORT` | 设置或请求自动上报状态 |
+| `0x02` | `FUNC_BEEP` | 蜂鸣器响铃时间，16 位小端 ms |
+| `0x03` | `FUNC_PWM_SERVO` | 单个 PWM 舵机角度 |
+| `0x04` | `FUNC_PWM_SERVO_ALL` | 四路 PWM 舵机角度 |
+| `0x05` | `FUNC_RGB` | RGB 灯索引和 RGB 值 |
+| `0x06` | `FUNC_RGB_EFFECT` | RGB 特效、速度、可选颜色 |
+| `0x0A` | `FUNC_REPORT_SPEED` | 返回车体速度和电池电压 |
+| `0x0B` | `FUNC_REPORT_MPU_RAW` | 返回 MPU9250 原始数据 |
+| `0x0C` | `FUNC_REPORT_IMU_ATT` | 返回 IMU 姿态角 |
+| `0x0D` | `FUNC_REPORT_ENCODER` | 返回四路编码器累计值 |
+| `0x0E` | `FUNC_REPORT_ICM_RAW` | 返回 ICM20948 原始数据 |
+| `0x0F` | `FUNC_RESET_STATE` | 停车、关灯、关闭蜂鸣器，需 `0x5F` |
+| `0x10` | `FUNC_MOTOR` | 四路电机开环百分比 |
+| `0x11` | `FUNC_CAR_RUN` | 运动状态、速度、偏航校正 |
+| `0x12` | `FUNC_MOTION` | `Vx/Vy/Vz`，16 位小端 |
+| `0x13` | `FUNC_SET_MOTOR_PID` | 电机 PID，P/I/D 为实际值乘 1000 |
+| `0x14` | `FUNC_SET_YAW_PID` | 偏航 PID，P/I/D 为实际值乘 1000 |
+| `0x15` | `FUNC_CAR_TYPE` | 车型设置/读取，保存需 `0x5F` |
+| `0x20` | `FUNC_UART_SERVO` | 总线舵机读写位置 |
+| `0x21` | `FUNC_UART_SERVO_ID` | 设置总线舵机 ID |
+| `0x22` | `FUNC_UART_SERVO_TORQUE` | 总线舵机扭矩开关 |
+| `0x23` | `FUNC_ARM_CTRL` | 六自由度机械臂同步控制/读取 |
+| `0x24` | `FUNC_ARM_OFFSET` | 机械臂中位偏差保存/读取 |
+| `0x30` | `FUNC_AKM_DEF_ANGLE` | 阿克曼默认舵机角度 |
+| `0x31` | `FUNC_AKM_STEER_ANGLE` | 阿克曼转向角 |
+| `0x50` | `FUNC_REQUEST_DATA` | 请求指定功能数据 |
+| `0x51` | `FUNC_VERSION` | 固件版本 |
+| `0x52` | `FUNC_NOW_YAW` | 当前偏航角 |
+| `0x60` | `FUNC_CAN_RX_BEEP` | CAN 收包蜂鸣开关 |
+| `0x70` | `FUNC_OLED_FLAG` | OLED 显示页选择 |
+| `0xA0` | `FUNC_RESET_FLASH` | 重置 Flash 参数，需 `0x5F` |
+| `0xA1` | `FUNC_TESE_MODE` | 测试模式开关，需 `0x5F` |
+| `0xA2` | `FUNC_TEST_CLEAR_YAW` | 清除测试模式偏航角显示 |
+
+## 返回结构
+
+- 版本：`FF FB 05 51 major minor checksum`。
+- 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`。
+- 车型：`FF FB 05 15 car_type 00 checksum`。
+- 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端。
+- PID：P/I/D 按实际值乘 1000 后以 16 位小端返回。
+
+## 错误处理
+
+- 帧头错误：丢弃当前字节并继续寻找 `0xFF`。
+- 设备 ID 错误：丢弃当前帧。
+- 长度超限：丢弃当前帧并记录统计计数。
+- 校验失败：丢弃当前帧，不执行副作用命令。
+- 保存类命令未携带 `SAVE_VERIFY=0x5F`：只修改运行时状态或直接拒绝，按旧行为逐命令确认。
