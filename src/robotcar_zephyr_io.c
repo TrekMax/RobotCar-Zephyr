@@ -1,6 +1,8 @@
 #include "robotcar_zephyr_io.h"
 
+#include "robotcar/control_service.h"
 #include "robotcar/encoder.h"
+#include "robotcar/motor_pwm.h"
 #include "robotcar/motion.h"
 #include "robotcar/rgb.h"
 #include "robotcar_encoder.h"
@@ -34,8 +36,13 @@ struct robotcar_zephyr_io_state {
 	bool can_rx_beep;
 	uint8_t oled_flag;
 	uint8_t test_mode;
+	bool control_initialized;
+	bool motion_active;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
+	struct robotcar_motion_command motion_command;
+	struct robotcar_settings active_settings;
+	struct robotcar_control_service control;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -46,6 +53,59 @@ static struct robotcar_zephyr_io_state io_state = {
 };
 
 static int send_report_packet(void *user, const uint8_t *packet, size_t len);
+
+static bool motion_command_is_zero(struct robotcar_motion_command command)
+{
+	return (command.vx == 0) && (command.vy == 0) && (command.vz == 0);
+}
+
+static bool motor_pid_gains_equal(struct robotcar_pid_gains left,
+				  struct robotcar_pid_gains right)
+{
+	return (left.kp == right.kp) && (left.ki == right.ki) &&
+	       (left.kd == right.kd);
+}
+
+static bool control_settings_changed(
+	const struct robotcar_zephyr_io_state *state,
+	const struct robotcar_settings *settings)
+{
+	return !state->control_initialized ||
+	       (state->active_settings.car_type != settings->car_type) ||
+	       !motor_pid_gains_equal(state->active_settings.motor_pid,
+				      settings->motor_pid);
+}
+
+static void configure_control_if_needed(struct robotcar_zephyr_io_state *state,
+					const struct robotcar_settings *settings)
+{
+	if ((state == NULL) || (settings == NULL) ||
+	    !control_settings_changed(state, settings)) {
+		return;
+	}
+
+	state->active_settings = *settings;
+	robotcar_control_service_init(&state->control, &state->active_settings);
+	state->control_initialized = true;
+	if (state->motion_active) {
+		(void)robotcar_control_service_set_motion(&state->control,
+							  state->motion_command);
+	}
+}
+
+static void stop_motors(struct robotcar_zephyr_io_state *state)
+{
+	const int16_t stopped_pwm[ROBOTCAR_MOTION_MOTOR_COUNT] = { 0 };
+
+	if (state != NULL) {
+		state->motion_active = false;
+		state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+		for (size_t i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
+			state->motor_pwm[i] = 0;
+		}
+	}
+	(void)robotcar_zephyr_motor_pwm_set(stopped_pwm);
+}
 
 static int16_t speed_to_report_value(float speed)
 {
@@ -58,13 +118,13 @@ static int16_t speed_to_report_value(float speed)
 	return (int16_t)speed;
 }
 
-static void update_encoder_report(struct robotcar_zephyr_io_state *state,
+static bool update_encoder_report(struct robotcar_zephyr_io_state *state,
 				  enum robotcar_car_type car_type)
 {
 	struct robotcar_motion_odometry odometry;
 
 	if (robotcar_zephyr_encoder_sample(car_type, &state->encoder) != 0) {
-		return;
+		return false;
 	}
 
 	for (size_t i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
@@ -74,16 +134,42 @@ static void update_encoder_report(struct robotcar_zephyr_io_state *state,
 	if (robotcar_motion_encoder_offsets_to_speed(car_type, state->encoder.offset,
 						    100.0f,
 						    state->wheel_speed) != 0) {
-		return;
+		return true;
 	}
 	if (robotcar_motion_estimate_odometry(car_type, state->wheel_speed, 0,
 					     &odometry) != 0) {
-		return;
+		return true;
 	}
 
 	state->report_snapshot.speed.vx = speed_to_report_value(odometry.vx);
 	state->report_snapshot.speed.vy = speed_to_report_value(odometry.vy);
 	state->report_snapshot.speed.vz = speed_to_report_value(odometry.vz);
+	return true;
+}
+
+static void update_closed_loop_control(struct robotcar_zephyr_io_state *state)
+{
+	int16_t pid_pwm[ROBOTCAR_MOTION_MOTOR_COUNT];
+	int16_t output_pwm[ROBOTCAR_MOTION_MOTOR_COUNT];
+
+	if ((state == NULL) || !state->motion_active ||
+	    !state->control_initialized) {
+		return;
+	}
+
+	if (robotcar_control_service_update_from_encoders(&state->control,
+							 state->encoder.offset,
+							 100.0f,
+							 pid_pwm) != 0) {
+		return;
+	}
+
+	for (size_t i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
+		output_pwm[i] = robotcar_motor_pwm_apply_dead_zone(
+			state->active_settings.car_type, pid_pwm[i]);
+		state->motor_pwm[i] = output_pwm[i];
+	}
+	(void)robotcar_zephyr_motor_pwm_set(output_pwm);
 }
 
 static void set_auto_report(void *user, bool enabled)
@@ -103,6 +189,7 @@ static void set_motor_pwm(void *user, const int16_t pwm[4])
 {
 	struct robotcar_zephyr_io_state *state = user;
 
+	state->motion_active = false;
 	for (size_t i = 0; i < 4u; i++) {
 		state->motor_pwm[i] = pwm[i];
 	}
@@ -129,7 +216,17 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 	struct robotcar_zephyr_io_state *state = user;
 
 	ARG_UNUSED(yaw_adjust);
-	ARG_UNUSED(state);
+	state->motion_command = command;
+	if (motion_command_is_zero(command)) {
+		(void)robotcar_control_service_set_motion(&state->control, command);
+		stop_motors(state);
+		return;
+	}
+
+	state->motion_active = true;
+	if (state->control_initialized) {
+		(void)robotcar_control_service_set_motion(&state->control, command);
+	}
 	printk("motion vx=%d vy=%d vz=%d yaw=%d\n", command.vx, command.vy,
 	       command.vz, yaw_adjust ? 1 : 0);
 }
@@ -155,7 +252,6 @@ static void set_car_run(void *user, uint8_t state, uint16_t speed,
 static void reset_state(void *user)
 {
 	struct robotcar_zephyr_io_state *state = user;
-	const int16_t stopped_pwm[4] = { 0 };
 
 	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
 	robotcar_encoder_state_init(&state->encoder);
@@ -164,7 +260,11 @@ static void reset_state(void *user)
 		state->wheel_speed[i] = 0.0f;
 		state->report_snapshot.encoder[i] = 0;
 	}
-	(void)robotcar_zephyr_motor_pwm_set(stopped_pwm);
+	if (state->control_initialized) {
+		robotcar_control_service_init(&state->control,
+					      &state->active_settings);
+	}
+	stop_motors(state);
 	robotcar_rgb_clear(&state->rgb);
 	(void)robotcar_rgb_set_effect(&state->rgb, ROBOTCAR_RGB_NO_EFFECT,
 				      ROBOTCAR_RGB_DEFAULT_SPEED);
@@ -339,6 +439,9 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 
 	robotcar_rgb_init(&io_state.rgb);
 	robotcar_encoder_state_init(&io_state.encoder);
+	robotcar_settings_defaults(&io_state.active_settings);
+	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
+	io_state.control_initialized = true;
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -384,6 +487,9 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 {
 	(void)robotcar_rgb_tick(&io_state.rgb);
 	if (settings != NULL) {
-		update_encoder_report(&io_state, settings->car_type);
+		configure_control_if_needed(&io_state, settings);
+		if (update_encoder_report(&io_state, settings->car_type)) {
+			update_closed_loop_control(&io_state);
+		}
 	}
 }
