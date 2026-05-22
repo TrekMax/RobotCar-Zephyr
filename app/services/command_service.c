@@ -33,6 +33,32 @@ static enum robotcar_command_status send_bus_packet(
 	return ROBOTCAR_COMMAND_OK;
 }
 
+static int16_t motor_percent_to_pwm(enum robotcar_car_type car_type, int8_t percent)
+{
+	if (percent == 0) {
+		return 0;
+	}
+
+	int16_t magnitude = percent < 0 ? -(int16_t)percent : (int16_t)percent;
+
+	if (magnitude > 100) {
+		magnitude = 100;
+	}
+
+	const int16_t ignore =
+		(car_type == ROBOTCAR_CAR_SUNRISE) ?
+			ROBOTCAR_MOTOR_SUNRISE_IGNORE_PULSE :
+			ROBOTCAR_MOTOR_IGNORE_PULSE;
+	const int16_t span = ROBOTCAR_MOTOR_MAX_PULSE - ignore;
+	int16_t pwm = ignore + (int16_t)(magnitude * span / 100);
+
+	if (pwm > ROBOTCAR_MOTOR_MAX_PULSE) {
+		pwm = ROBOTCAR_MOTOR_MAX_PULSE;
+	}
+
+	return percent < 0 ? -pwm : pwm;
+}
+
 void robotcar_command_service_init(struct robotcar_command_service *service,
 				   const struct robotcar_settings *settings,
 				   const struct robotcar_command_io *io)
@@ -138,16 +164,11 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		if (frame->payload_len < 4u) {
 			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
 		}
-		const int16_t pulse =
-			(service->settings.car_type == ROBOTCAR_CAR_SUNRISE) ?
-				(ROBOTCAR_MOTOR_MAX_PULSE -
-				 ROBOTCAR_MOTOR_SUNRISE_IGNORE_PULSE) :
-				(ROBOTCAR_MOTOR_MAX_PULSE -
-				 ROBOTCAR_MOTOR_IGNORE_PULSE);
 		int16_t pwm[4];
 
 		for (size_t i = 0; i < 4u; i++) {
-			pwm[i] = (int16_t)((int8_t)frame->payload[i] * pulse / 100);
+			pwm[i] = motor_percent_to_pwm(service->settings.car_type,
+						      (int8_t)frame->payload[i]);
 		}
 		if (service->io.set_motor_pwm != NULL) {
 			service->io.set_motor_pwm(service->io.user, pwm);

@@ -140,3 +140,20 @@ int robotcar_report_pack_pid(uint8_t function,
 
 	return pack_reply(function, payload, sizeof(payload), out, out_size);
 }
+
+int robotcar_report_pack_motor_pwm(const int16_t pwm[4], uint8_t *out,
+				   size_t out_size)
+{
+	uint8_t payload[8];
+
+	if (pwm == NULL) {
+		return -1;
+	}
+
+	for (uint8_t i = 0u; i < 4u; i++) {
+		write_le16(&payload[i * 2u], pwm[i]);
+	}
+
+	return pack_reply(ROBOTCAR_FUNC_MOTOR, payload, sizeof(payload), out,
+			  out_size);
+}

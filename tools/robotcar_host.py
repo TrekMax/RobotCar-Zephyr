@@ -241,6 +241,15 @@ def decode_reply(frame: bytes) -> dict[str, object]:
             FUNC_TEST_MODE: "test_mode",
         }
         result.update({"name": names[function], "value": payload[0]})
+    elif function == FUNC_MOTOR:
+        if len(payload) < 8:
+            raise ProtocolError("motor pwm payload too short")
+        result.update(
+            {
+                "name": "motor_pwm",
+                "pwm": [_read_i16(payload, offset) for offset in range(0, 8, 2)],
+            }
+        )
     else:
         result.update({"name": f"func_0x{function:02X}"})
 
@@ -377,6 +386,8 @@ def _format_reply(reply: dict[str, object]) -> str:
         )
     if name in ("can_rx_beep", "oled_flag", "test_mode"):
         return f"{name} value={reply['value']}"
+    if name == "motor_pwm":
+        return f"motor_pwm values={reply['pwm']}"
     payload = reply["payload"]
     assert isinstance(payload, bytes)
     return f"{name} payload={payload.hex(' ')}"
@@ -459,6 +470,13 @@ def _command_request(args: argparse.Namespace) -> int:
     )
 
 
+def _command_motor_state(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(
+        args, _request_frame(FUNC_MOTOR, 0), expected_functions={FUNC_MOTOR}
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="/dev/ttyUSB0")
@@ -494,6 +512,9 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("m1", "m2", "m3", "m4"):
         motor.add_argument(f"--{name}", type=int, required=True)
     motor.set_defaults(func=_command_motor)
+
+    motor_state = sub.add_parser("motor-state")
+    motor_state.set_defaults(func=_command_motor_state)
 
     stop = sub.add_parser("stop")
     stop.set_defaults(func=_command_stop)

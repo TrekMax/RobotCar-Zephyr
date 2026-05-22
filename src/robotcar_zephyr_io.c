@@ -31,6 +31,7 @@ struct robotcar_zephyr_io_state {
 	bool can_rx_beep;
 	uint8_t oled_flag;
 	uint8_t test_mode;
+	int16_t motor_pwm[4];
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_rgb_state rgb;
 };
@@ -56,9 +57,17 @@ static void set_beep(void *user, uint16_t duration_ms)
 
 static void set_motor_pwm(void *user, const int16_t pwm[4])
 {
-	ARG_UNUSED(user);
-	(void)robotcar_zephyr_motor_pwm_set(pwm);
+	struct robotcar_zephyr_io_state *state = user;
+
+	for (size_t i = 0; i < 4u; i++) {
+		state->motor_pwm[i] = pwm[i];
+	}
+	const int ret = robotcar_zephyr_motor_pwm_set(pwm);
+
 	printk("motor pwm %d %d %d %d\n", pwm[0], pwm[1], pwm[2], pwm[3]);
+	if (ret != 0) {
+		printk("motor pwm set failed %d\n", ret);
+	}
 }
 
 static void set_rgb(void *user, uint8_t index, uint8_t red, uint8_t green,
@@ -104,8 +113,13 @@ static void set_car_run(void *user, uint8_t state, uint16_t speed,
 static void reset_state(void *user)
 {
 	struct robotcar_zephyr_io_state *state = user;
+	const int16_t stopped_pwm[4] = { 0 };
 
 	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+	for (size_t i = 0; i < 4u; i++) {
+		state->motor_pwm[i] = 0;
+	}
+	(void)robotcar_zephyr_motor_pwm_set(stopped_pwm);
 	robotcar_rgb_clear(&state->rgb);
 	(void)robotcar_rgb_set_effect(&state->rgb, ROBOTCAR_RGB_NO_EFFECT,
 				      ROBOTCAR_RGB_DEFAULT_SPEED);
@@ -142,6 +156,10 @@ static void request_data(void *user, uint8_t request, uint8_t param,
 	case ROBOTCAR_FUNC_REPORT_ENCODER:
 		len = robotcar_report_pack_encoder(state->report_snapshot.encoder, packet,
 						   sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_MOTOR:
+		len = robotcar_report_pack_motor_pwm(state->motor_pwm, packet,
+						     sizeof(packet));
 		break;
 	case ROBOTCAR_FUNC_SET_MOTOR_PID:
 		if (settings != NULL) {
