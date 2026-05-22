@@ -40,3 +40,17 @@ west build -t run -d build/tests/protocol
 ```
 
 当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
+
+## 上位机调试
+
+串口工具位于 `tools/robotcar_host.py`，默认端口 `/dev/ttyUSB0`、波特率 `115200`：
+
+```sh
+python3 tools/robotcar_host.py monitor
+python3 tools/robotcar_host.py version
+python3 tools/robotcar_host.py auto-report off
+python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
+python3 tools/robotcar_host.py stop
+```
+
+该工具解析二进制协议包；不要用文本终端判断自动上报内容是否乱码。
