@@ -71,10 +71,15 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 ## 返回结构
 
 - 版本：`FF FB 05 51 major minor checksum`。
-- 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`。
+- 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`，`Vx/Vy/Vz` 为 16 位小端有符号值，`voltage` 为旧固件 `Bat_Voltage_Z10()` 的 8 位结果。
 - 车型：`FF FB 05 15 car_type 00 checksum`。
 - 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端。
+- MPU9250 原始值：`FF FB 15 0B gyro[3] accel[3] compass[3] checksum`，每项 16 位小端有符号值。
+- ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为浮点传感器值乘 1000 后的 16 位小端有符号值。
+- IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。
 - PID：P/I/D 按实际值乘 1000 后以 16 位小端返回。
+
+自动上报线程应复用平台无关 `report_packet` 打包函数，再由 Zephyr 适配层选择 UART 或 CAN 发送；打包函数不得访问传感器、串口或全局硬件状态。
 
 ## 错误处理
 

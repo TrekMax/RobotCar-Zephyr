@@ -26,9 +26,10 @@ ISR 只向 `k_msgq` 或 `ring_buf` 写入数据。CAN RX 不再直接调用命�
 ## 核心模块
 
 - `protocol`：串口帧和 CAN 帧解析/打包，包含错误码、校验和、长度保护。
+- `report_packet`：速度、编码器、IMU、版本等返回包负载打包，供自动上报和请求数据复用。
 - `motion`：车型参数、速度解算、轮速目标生成。
 - `pid`：位置式 PID，支持限幅、清零、参数更新。
-- `storage_model`：Flash 参数默认值、范围校验、版本迁移。
+- `settings`：Flash 参数默认值、范围校验、版本迁移。
 - `sbus`：25 字节 SBUS 帧状态机和通道解码。
 - `actuator_model`：电机、PWM 舵机、总线舵机命令模型。
 
