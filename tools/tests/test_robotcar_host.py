@@ -6,6 +6,7 @@ from tools.robotcar_host import (
     FUNC_REPORT_ENCODER,
     FUNC_REPORT_SPEED,
     FUNC_REQUEST_DATA,
+    FUNC_SET_MOTOR_PID,
     FUNC_VERSION,
     PTO_DEVICE_ID,
     PTO_HEAD,
@@ -85,6 +86,26 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(decode_reply(speed)["voltage_z10"], 120)
         self.assertEqual(decode_reply(encoder)["counts"], [1, -2, 3, -4])
 
+    def test_decode_runtime_parameter_replies(self):
+        car_type = bytes([0xFF, PTO_REPLY_ID, 0x05, 0x15, 0x06, 0x00])
+        car_type += bytes([checksum(car_type[2:])])
+        pid_payload = (
+            (1250).to_bytes(2, "little")
+            + (60).to_bytes(2, "little")
+            + (500).to_bytes(2, "little")
+        )
+        motor_pid = bytes([0xFF, PTO_REPLY_ID, 0x09, FUNC_SET_MOTOR_PID]) + pid_payload
+        motor_pid += bytes([checksum(motor_pid[2:])])
+        can_beep = bytes([0xFF, PTO_REPLY_ID, 0x04, 0x60, 0x01])
+        can_beep += bytes([checksum(can_beep[2:])])
+
+        self.assertEqual(decode_reply(car_type)["name"], "car_type")
+        self.assertEqual(decode_reply(car_type)["car_type"], 0x06)
+        self.assertEqual(decode_reply(motor_pid)["name"], "motor_pid")
+        self.assertEqual(decode_reply(motor_pid)["kp"], 1.25)
+        self.assertEqual(decode_reply(can_beep)["name"], "can_rx_beep")
+        self.assertEqual(decode_reply(can_beep)["value"], 1)
+
     def test_decode_rejects_malformed_reply(self):
         with self.assertRaises(ProtocolError):
             decode_reply(bytes([0xFF, PTO_REPLY_ID, 0x03, FUNC_AUTO_REPORT, 0]))
@@ -99,6 +120,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.request_func, FUNC_REPORT_ENCODER)
+
+    def test_params_parser_registers_command_handler(self):
+        args = build_parser().parse_args(["params"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "params")
 
 
 if __name__ == "__main__":
