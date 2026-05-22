@@ -49,7 +49,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 | M3 | TIM5 | PA0, PA1 | `qdec` under `&timers5` |
 | M4 | TIM3 | PA6, PA7 | `qdec` under `&timers3` |
 
-编码器周期为 16 位，原固件每 10 ms 读取一次并将计数器重置到 `0x7fff`。Zephyr 迁移优先使用 `st,stm32-qdec`，若接口不能满足重置语义，再封装 STM32 LL 访问。
+编码器周期为 16 位，原固件每 10 ms 读取一次并将计数器重置到 `0x7fff`。Zephyr 固件已启用四路 `st,stm32-qdec`，并通过 `encoder-m1..encoder-m4` alias 绑定 TIM2/TIM4/TIM5/TIM3。TIM2 remap1 使用 PA15/PB3，板级 DTS 设置 `swj-cfg = "jtag-disable"`，保留 SWD 调试并释放 JTAG 引脚。当前 QDEC 配置为 `st,encoder-mode = <3>`、`st,input-filter-level = <FDIV16_N5>`、`st,counts-per-revolution = <1040>`，按 Sunrise 默认参数每 10 ms 采样。
 
 ## GPIO 与模拟量
 
@@ -66,7 +66,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 
 - `host-uart`、`sbus-uart`、`servo-uart` devicetree alias 已建立；当前代码已用 USART1 中断接收上位机协议，并使用 USART3 发送总线舵机包。
 - 电机 PWM 已通过 TIM1/TIM8 devicetree 接入；非零占空比仍需在车轮悬空条件下确认 PWM 极性和电机方向。
-- 编码器 QDEC 尚未启用到 devicetree。TIM2 remap1 需要先做最小 smoke test，避免直接写入错误编码器方向。
+- 编码器 QDEC 已启用到 devicetree；仍需通过 `encoder-state` 对比四路电机短脉冲，确认实际计数方向与旧固件一致。
 - RGB 使用 SPI3/PB5 发送类 WS2812 时序，需确认 Zephyr SPI 驱动是否支持所需单线 TX 和 DMA 时序。
 - TIM1 互补输出 `CH2N/CH3N` 已使用 `STM32_PWM_COMPLEMENTARY` 表达，仍需示波器或低占空比实测确认实际输出极性。
 - MPU9250 当前使用 GPIO bitbang I2C，迁移时优先使用 Zephyr I2C2，但要确认上拉和总线速度。

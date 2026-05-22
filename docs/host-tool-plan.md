@@ -15,6 +15,8 @@
 - `motion --vx --vy --vz`：发送 `FUNC_MOTION` 控制命令。
 - `motor --m1 --m2 --m3 --m4`：发送四路开环电机百分比。
 - `motor-state`：读取固件当前四路 PWM 命令，排查上位机命令链路。
+- `encoder-state`：读取四路编码器累计计数。
+- `speed-state`：读取编码器估算出的车体速度快照。
 - `stop`：发送 `FUNC_RESET_STATE` 急停/复位状态。
 - `beep --ms`：蜂鸣器测试。
 - `request --func --param`：通用请求入口。
@@ -67,3 +69,5 @@
 - 已修复 TIM8 timer clock source 并烧录复测：M1 `+30%` 时固件状态返回 `[2480, 0, 0, 0]`，TIM8 `CR1=0x81`、`CCER=0x1111`、`ARR=0x0e0f`、`CCR2=0x09af`、`BDTR=0x8000`，与原固件寄存器输出一致到 1 个计数内；随后依次发送 M1-M4 `+30%` 短脉冲并自动停止。
 - 默认设置已改为 Sunrise，复位后无需再手动发送车型命令即可使用当前硬件匹配的死区补偿和 PID 默认值；重新烧录后直接查询 `car_type value=6`，M1 `+30%` 返回 `[2480, 0, 0, 0]`，停止后回到全 0。
 - 车轮悬空条件下已人工确认 M1-M4 `+30%` 短脉冲均有转动，方向和通道符合预期；当前电机开环 PWM 验收通过。
+- 已增加上位机 `encoder-state` 和 `speed-state` 查询命令；固件通过 TIM2/TIM4/TIM5/TIM3 QDEC 每 10 ms 更新编码器累计值和速度快照。
+- `motion --vx --vy --vz` 已恢复为编码器反馈闭环：运动命令设置目标轮速，10 ms tick 用 PID 输出并补电机死区；`motor` 开环命令和 `stop` 会退出闭环并清零 PWM。

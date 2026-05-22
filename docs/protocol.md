@@ -71,10 +71,10 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 ## 返回结构
 
 - 版本：`FF FB 05 51 major minor checksum`。
-- 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`，`Vx/Vy/Vz` 为 16 位小端有符号值，`voltage` 为旧固件 `Bat_Voltage_Z10()` 的 8 位结果。
+- 速度：`FF FB 0A 0A Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H voltage checksum`，`Vx/Vy/Vz` 为 16 位小端有符号值。Zephyr 当前值由 10 ms 编码器偏移估算得到；`voltage` 为旧固件 `Bat_Voltage_Z10()` 的 8 位结果。
 - 车型：`FF FB 05 15 car_type 00 checksum`，`car_type` 与 `robotcar_car_type` 枚举一致。
-- 电机 PWM 状态：`FF FB 0B 10 M1 M2 M3 M4 checksum`，每路为当前命令转换后的 16 位小端有符号 PWM 计数。该返回包是 Zephyr 调试扩展，用于确认上位机命令是否已进入固件。
-- 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端。
+- 电机 PWM 状态：`FF FB 0B 10 M1 M2 M3 M4 checksum`，每路为当前输出到电机驱动前的 16 位小端有符号 PWM 计数。开环 `motor` 返回百分比换算后的 PWM，闭环 `motion` 返回 PID 加死区后的实际 PWM。
+- 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端有符号累计计数。
 - MPU9250 原始值：`FF FB 15 0B gyro[3] accel[3] compass[3] checksum`，每项 16 位小端有符号值。
 - ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为浮点传感器值乘 1000 后的 16 位小端有符号值。
 - IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。
