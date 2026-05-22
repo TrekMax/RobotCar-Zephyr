@@ -1,0 +1,9 @@
+build/
+twister-out*/
+.cache/
+*.log
+*.tmp
+*.bak
+*.orig
+*.pyc
+__pycache__/
