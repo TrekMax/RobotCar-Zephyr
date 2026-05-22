@@ -364,7 +364,7 @@ ZTEST(command_service, test_request_and_board_state_commands_dispatch_callbacks)
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.request_func, ROBOTCAR_FUNC_VERSION);
 	zassert_equal(fake.request_param, 0x05);
-	zassert_equal(fake.request_car_type, ROBOTCAR_CAR_MECANUM);
+	zassert_equal(fake.request_car_type, ROBOTCAR_CAR_SUNRISE);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &can_beep),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_true(fake.can_rx_beep);
@@ -397,7 +397,7 @@ ZTEST(command_service, test_maintenance_commands_require_verify)
 	zassert_equal(robotcar_command_service_handle_frame(&service, &reset_flash),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_true(fake.reset_flash);
-	zassert_equal(service.settings.car_type, ROBOTCAR_CAR_MECANUM);
+	zassert_equal(service.settings.car_type, ROBOTCAR_CAR_SUNRISE);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &test_mode),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.test_mode, 1);

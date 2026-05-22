@@ -4,18 +4,18 @@
 
 #define EPSILON 0.001f
 
-ZTEST(settings, test_defaults_match_legacy_flash_reset_values)
+ZTEST(settings, test_defaults_match_current_board_reset_values)
 {
 	struct robotcar_settings settings;
 
 	robotcar_settings_defaults(&settings);
 
 	zassert_equal(settings.version, ROBOTCAR_SETTINGS_VERSION);
-	zassert_equal(settings.car_type, ROBOTCAR_CAR_MECANUM);
+	zassert_equal(settings.car_type, ROBOTCAR_CAR_SUNRISE);
 	zassert_true(settings.auto_report);
-	zassert_within(settings.motor_pid.kp, ROBOTCAR_PID_DEF_KP, EPSILON);
-	zassert_within(settings.motor_pid.ki, ROBOTCAR_PID_DEF_KI, EPSILON);
-	zassert_within(settings.motor_pid.kd, ROBOTCAR_PID_DEF_KD, EPSILON);
+	zassert_within(settings.motor_pid.kp, ROBOTCAR_PID_SUNRISE_KP, EPSILON);
+	zassert_within(settings.motor_pid.ki, ROBOTCAR_PID_SUNRISE_KI, EPSILON);
+	zassert_within(settings.motor_pid.kd, ROBOTCAR_PID_SUNRISE_KD, EPSILON);
 	zassert_within(settings.yaw_pid.kp, ROBOTCAR_PID_YAW_DEF_KP, EPSILON);
 	zassert_equal(settings.ackerman_default_angle,
 		      ROBOTCAR_ACKERMAN_DEFAULT_ANGLE);
@@ -39,8 +39,8 @@ ZTEST(settings, test_sanitize_recovers_invalid_persisted_values)
 	robotcar_settings_sanitize(&settings);
 
 	zassert_equal(settings.version, ROBOTCAR_SETTINGS_VERSION);
-	zassert_equal(settings.car_type, ROBOTCAR_CAR_MECANUM);
-	zassert_within(settings.motor_pid.kp, ROBOTCAR_PID_DEF_KP, EPSILON);
+	zassert_equal(settings.car_type, ROBOTCAR_CAR_SUNRISE);
+	zassert_within(settings.motor_pid.kp, ROBOTCAR_PID_SUNRISE_KP, EPSILON);
 	zassert_within(settings.yaw_pid.ki, ROBOTCAR_PID_YAW_DEF_KI, EPSILON);
 	zassert_equal(settings.arm_median[1], ROBOTCAR_BUS_SERVO_MEDIAN_VALUE);
 	zassert_equal(settings.arm_median[3], ROBOTCAR_BUS_SERVO_MEDIAN_VALUE);

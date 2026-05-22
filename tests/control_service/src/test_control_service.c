@@ -13,9 +13,10 @@ ZTEST(control_service, test_init_uses_settings_pid_gains)
 	settings.motor_pid.kp = 1.2f;
 	robotcar_control_service_init(&service, &settings);
 
-	zassert_equal(service.car_type, ROBOTCAR_CAR_MECANUM);
+	zassert_equal(service.car_type, ROBOTCAR_CAR_SUNRISE);
 	zassert_within(service.motor_pid[0].kp, 1.2f, EPSILON);
-	zassert_within(service.motor_pid[3].ki, ROBOTCAR_PID_DEF_KI, EPSILON);
+	zassert_within(service.motor_pid[3].ki, ROBOTCAR_PID_SUNRISE_KI,
+		       EPSILON);
 }
 
 ZTEST(control_service, test_set_motion_updates_wheel_targets)
