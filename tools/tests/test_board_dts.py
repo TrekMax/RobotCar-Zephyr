@@ -14,12 +14,59 @@ BOARD_DTS = (
 
 
 class BoardDevicetreeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = BOARD_DTS.read_text(encoding="utf-8")
+
+    def _overlay_node_body(self, node_name):
+        match = re.search(rf"^&{node_name}\s*\{{(?P<body>.*?)^}};", self.text, re.S | re.M)
+        self.assertIsNotNone(match, f"missing &{node_name} overlay")
+        return match.group("body")
+
     def test_tim8_declares_timer_clock_source(self):
-        text = BOARD_DTS.read_text(encoding="utf-8")
-        match = re.search(r"&timers8\s*\{(?P<body>.*?)\n\};", text, re.S)
+        match = re.search(r"&timers8\s*\{(?P<body>.*?)\n\};", self.text, re.S)
 
         self.assertIsNotNone(match)
         self.assertIn("STM32_SRC_TIMPCLK2", match.group("body"))
+
+    def test_jtag_is_disabled_to_release_tim2_encoder_pins(self):
+        pinctrl_body = self._overlay_node_body("pinctrl")
+
+        self.assertIn('swj-cfg = "jtag-disable";', pinctrl_body)
+
+    def test_encoder_aliases_match_motor_order(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+
+        expected_aliases = {
+            "encoder-m1": "qdec2",
+            "encoder-m2": "qdec4",
+            "encoder-m3": "qdec5",
+            "encoder-m4": "qdec3",
+        }
+        for alias, label in expected_aliases.items():
+            self.assertRegex(aliases_body.group("body"), rf"{alias}\s*=\s*&{label};")
+
+    def test_four_quadrature_decoders_are_enabled(self):
+        expected_decoders = {
+            "timers2": ("qdec2", "tim2_ch1_remap1_pwm_in_pa15", "tim2_ch2_remap1_pwm_in_pb3"),
+            "timers4": ("qdec4", "tim4_ch1_pwm_in_pb6", "tim4_ch2_pwm_in_pb7"),
+            "timers5": ("qdec5", "tim5_ch1_pwm_in_pa0", "tim5_ch2_pwm_in_pa1"),
+            "timers3": ("qdec3", "tim3_ch1_pwm_in_pa6", "tim3_ch2_pwm_in_pa7"),
+        }
+        for timer, (decoder, pin_a, pin_b) in expected_decoders.items():
+            timer_body = self._overlay_node_body(timer)
+            match = re.search(rf"{decoder}:\s*qdec\s*\{{(?P<body>.*?)\n\t}};", timer_body, re.S)
+
+            self.assertIsNotNone(match, f"missing {decoder} in &{timer}")
+            decoder_body = match.group("body")
+            self.assertIn('status = "okay";', timer_body)
+            self.assertIn('status = "okay";', decoder_body)
+            self.assertIn("st,encoder-mode = <3>;", decoder_body)
+            self.assertIn("st,input-filter-level = <FDIV16_N5>;", decoder_body)
+            self.assertIn("st,counts-per-revolution = <1040>;", decoder_body)
+            self.assertIn(pin_a, decoder_body)
+            self.assertIn(pin_b, decoder_body)
 
 
 if __name__ == "__main__":
