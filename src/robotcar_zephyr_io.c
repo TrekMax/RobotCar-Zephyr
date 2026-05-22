@@ -20,14 +20,22 @@ static const struct device *const servo_uart = DEVICE_DT_GET(SERVO_UART_NODE);
 static const struct device *const servo_uart;
 #endif
 
+#define ROBOTCAR_VERSION_MAJOR 3u
+#define ROBOTCAR_VERSION_MINOR 5u
+
 struct robotcar_zephyr_io_state {
 	bool auto_report;
+	bool can_rx_beep;
+	uint8_t oled_flag;
+	uint8_t test_mode;
 	struct robotcar_report_snapshot report_snapshot;
 };
 
 static struct robotcar_zephyr_io_state io_state = {
 	.auto_report = true,
 };
+
+static int send_report_packet(void *user, const uint8_t *packet, size_t len);
 
 static void set_auto_report(void *user, bool enabled)
 {
@@ -59,6 +67,96 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 	ARG_UNUSED(yaw_adjust);
 	printk("motion vx=%d vy=%d vz=%d yaw=%d\n", command.vx, command.vy,
 	       command.vz, yaw_adjust ? 1 : 0);
+}
+
+static void set_rgb_effect(void *user, uint8_t effect, uint8_t speed,
+			   uint8_t color)
+{
+	ARG_UNUSED(user);
+	printk("rgb effect=%u speed=%u color=%u\n", effect, speed, color);
+}
+
+static void set_car_run(void *user, uint8_t state, uint16_t speed,
+			bool yaw_adjust)
+{
+	ARG_UNUSED(user);
+	printk("car run state=%u speed=%u yaw=%d\n", state, speed,
+	       yaw_adjust ? 1 : 0);
+}
+
+static void reset_state(void *user)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+	printk("reset state\n");
+}
+
+static void request_data(void *user, uint8_t request, uint8_t param)
+{
+	struct robotcar_zephyr_io_state *state = user;
+	uint8_t packet[ROBOTCAR_PROTOCOL_MAX_PAYLOAD + 5u];
+	int len = -1;
+
+	ARG_UNUSED(param);
+	switch (request) {
+	case ROBOTCAR_FUNC_VERSION:
+		len = robotcar_report_pack_version(ROBOTCAR_VERSION_MAJOR,
+						   ROBOTCAR_VERSION_MINOR, packet,
+						   sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_AUTO_REPORT:
+		len = robotcar_report_pack_speed(&state->report_snapshot.speed, packet,
+						 sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_REPORT_ENCODER:
+		len = robotcar_report_pack_encoder(state->report_snapshot.encoder, packet,
+						   sizeof(packet));
+		break;
+	default:
+		printk("request data func=0x%02x param=%u unsupported\n", request, param);
+		break;
+	}
+
+	if (len > 0) {
+		(void)send_report_packet(user, packet, (size_t)len);
+	}
+}
+
+static void set_can_rx_beep(void *user, bool enabled)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	state->can_rx_beep = enabled;
+	printk("can rx beep=%d\n", enabled ? 1 : 0);
+}
+
+static void set_oled_flag(void *user, uint8_t flag)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	state->oled_flag = flag;
+	printk("oled flag=%u\n", flag);
+}
+
+static void reset_flash(void *user)
+{
+	ARG_UNUSED(user);
+	printk("reset flash requested\n");
+}
+
+static void set_test_mode(void *user, uint8_t mode)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	state->test_mode = mode;
+	printk("test mode=%u\n", mode);
+}
+
+static void clear_yaw(void *user)
+{
+	ARG_UNUSED(user);
+	printk("clear yaw requested\n");
 }
 
 static int send_bus_servo(void *user, const uint8_t *data, size_t len)
@@ -117,8 +215,17 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 		.user = &io_state,
 		.set_auto_report = set_auto_report,
 		.set_beep = set_beep,
+		.set_rgb_effect = set_rgb_effect,
 		.set_motor_pwm = set_motor_pwm,
 		.set_motion = set_motion,
+		.set_car_run = set_car_run,
+		.reset_state = reset_state,
+		.request_data = request_data,
+		.set_can_rx_beep = set_can_rx_beep,
+		.set_oled_flag = set_oled_flag,
+		.reset_flash = reset_flash,
+		.set_test_mode = set_test_mode,
+		.clear_yaw = clear_yaw,
 		.send_bus_servo = send_bus_servo,
 		.save_settings = save_settings,
 	};
