@@ -1,0 +1,6 @@
+board:
+  name: robotcar_stm32f103rc
+  full_name: RobotCar STM32F103RC
+  vendor: robotcar
+  socs:
+    - name: stm32f103xe

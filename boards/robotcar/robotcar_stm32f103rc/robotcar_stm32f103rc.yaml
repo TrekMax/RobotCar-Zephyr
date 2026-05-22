@@ -1,0 +1,17 @@
+identifier: robotcar_stm32f103rc
+name: RobotCar STM32F103RC
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 48
+flash: 256
+supported:
+  - gpio
+  - serial
+  - i2c
+  - spi
+  - adc
+  - watchdog
+vendor: robotcar
