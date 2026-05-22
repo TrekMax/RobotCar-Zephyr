@@ -5,7 +5,10 @@ list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(robotcar)
 
-target_include_directories(app PRIVATE app/core/include)
+target_include_directories(app PRIVATE
+	app/core/include
+	app/services/include
+)
 target_sources(app PRIVATE
 	src/main.c
 	app/core/protocol.c
@@ -14,4 +17,5 @@ target_sources(app PRIVATE
 	app/core/sbus.c
 	app/core/bus_servo.c
 	app/core/settings.c
+	app/services/command_service.c
 )
