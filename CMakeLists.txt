@@ -13,6 +13,7 @@ target_sources(app PRIVATE
 	src/main.c
 	src/robotcar_zephyr_io.c
 	src/robotcar_motor_pwm.c
+	src/robotcar_encoder.c
 	app/core/protocol.c
 	app/core/report_packet.c
 	app/core/motor_pwm.c
@@ -23,6 +24,7 @@ target_sources(app PRIVATE
 	app/core/pwm_servo.c
 	app/core/battery.c
 	app/core/rgb.c
+	app/core/encoder.c
 	app/core/settings.c
 	app/services/command_service.c
 	app/services/control_service.c
