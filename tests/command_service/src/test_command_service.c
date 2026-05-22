@@ -20,6 +20,7 @@ struct fake_io {
 	bool reset_state;
 	uint8_t request_func;
 	uint8_t request_param;
+	enum robotcar_car_type request_car_type;
 	bool can_rx_beep;
 	uint8_t oled_flag;
 	bool reset_flash;
@@ -71,12 +72,14 @@ static void fake_reset_state(void *user)
 	((struct fake_io *)user)->reset_state = true;
 }
 
-static void fake_request_data(void *user, uint8_t request, uint8_t param)
+static void fake_request_data(void *user, uint8_t request, uint8_t param,
+			      const struct robotcar_settings *settings)
 {
 	struct fake_io *fake = user;
 
 	fake->request_func = request;
 	fake->request_param = param;
+	fake->request_car_type = settings->car_type;
 }
 
 static void fake_can_rx_beep(void *user, bool enabled)
@@ -322,6 +325,7 @@ ZTEST(command_service, test_request_and_board_state_commands_dispatch_callbacks)
 		      ROBOTCAR_COMMAND_OK);
 	zassert_equal(fake.request_func, ROBOTCAR_FUNC_VERSION);
 	zassert_equal(fake.request_param, 0x05);
+	zassert_equal(fake.request_car_type, ROBOTCAR_CAR_MECANUM);
 	zassert_equal(robotcar_command_service_handle_frame(&service, &can_beep),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_true(fake.can_rx_beep);
