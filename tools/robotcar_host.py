@@ -244,20 +244,48 @@ def _open_serial(port: str, baudrate: int, timeout: float):
         import serial  # type: ignore
     except ImportError as exc:
         raise SystemExit("missing dependency: install pyserial to use serial I/O") from exc
-    return serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
+    try:
+        ser = serial.Serial(
+            port=port,
+            baudrate=baudrate,
+            timeout=timeout,
+            write_timeout=timeout,
+            rtscts=False,
+            dsrdtr=False,
+            exclusive=True,
+        )
+    except serial.SerialException as exc:
+        raise SystemExit(f"serial error: {exc}") from exc
+    ser.dtr = False
+    ser.rts = False
+    return ser
 
 
-def _send_and_optionally_wait(args: argparse.Namespace, frame: bytes) -> int:
+def reply_matches(
+    reply: dict[str, object], expected_functions: set[int] | None
+) -> bool:
+    return expected_functions is None or reply["function"] in expected_functions
+
+
+def _send_and_optionally_wait(
+    args: argparse.Namespace,
+    frame: bytes,
+    expected_functions: set[int] | None = None,
+) -> int:
     with _open_serial(args.port, args.baudrate, args.timeout) as ser:
         ser.write(frame)
         ser.flush()
         if getattr(args, "wait", False):
-            return _read_for(args, ser)
+            return _read_for(args, ser, expected_functions=expected_functions)
     print("sent", frame.hex(" "))
     return 0
 
 
-def _read_for(args: argparse.Namespace, ser) -> int:
+def _read_for(
+    args: argparse.Namespace,
+    ser,
+    expected_functions: set[int] | None = None,
+) -> int:
     parser = FrameParser()
     deadline = time.monotonic() + args.timeout
     seen = 0
@@ -266,7 +294,10 @@ def _read_for(args: argparse.Namespace, ser) -> int:
         if not data:
             continue
         for frame in parser.feed(data):
-            print(_format_reply(decode_reply(frame["raw"])))
+            reply = decode_reply(frame["raw"])
+            if not reply_matches(reply, expected_functions):
+                continue
+            print(_format_reply(reply))
             seen += 1
             if not getattr(args, "monitor", False):
                 return 0
@@ -309,7 +340,9 @@ def _command_monitor(args: argparse.Namespace) -> int:
 
 def _command_version(args: argparse.Namespace) -> int:
     args.wait = True
-    return _send_and_optionally_wait(args, _request_frame(FUNC_VERSION, 0))
+    return _send_and_optionally_wait(
+        args, _request_frame(FUNC_VERSION, 0), expected_functions={FUNC_VERSION}
+    )
 
 
 def _command_status(args: argparse.Namespace) -> int:
@@ -351,10 +384,14 @@ def _command_beep(args: argparse.Namespace) -> int:
 
 def _command_request(args: argparse.Namespace) -> int:
     args.wait = True
-    return _send_and_optionally_wait(args, _request_frame(args.func, args.param))
+    return _send_and_optionally_wait(
+        args,
+        _request_frame(args.request_func, args.param),
+        expected_functions={args.request_func},
+    )
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="/dev/ttyUSB0")
     parser.add_argument("--baudrate", type=int, default=115200)
@@ -395,11 +432,15 @@ def main() -> int:
     beep.set_defaults(func=_command_beep)
 
     request = sub.add_parser("request")
-    request.add_argument("--func", type=_parse_int, required=True)
+    request.add_argument("--func", dest="request_func", type=_parse_int, required=True)
     request.add_argument("--param", type=_parse_int, default=0)
     request.set_defaults(func=_command_request)
 
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
     try:
         return args.func(args)
     except ProtocolError as exc:

@@ -13,9 +13,11 @@ from tools.robotcar_host import (
     FrameParser,
     ProtocolError,
     build_motion,
+    build_parser,
     checksum,
     decode_reply,
     pack_frame,
+    reply_matches,
 )
 
 
@@ -86,6 +88,17 @@ class RobotCarHostProtocolTest(unittest.TestCase):
     def test_decode_rejects_malformed_reply(self):
         with self.assertRaises(ProtocolError):
             decode_reply(bytes([0xFF, PTO_REPLY_ID, 0x03, FUNC_AUTO_REPORT, 0]))
+
+    def test_reply_match_filter_skips_unrelated_auto_report_frames(self):
+        self.assertFalse(reply_matches({"function": FUNC_REPORT_ENCODER}, {FUNC_VERSION}))
+        self.assertTrue(reply_matches({"function": FUNC_VERSION}, {FUNC_VERSION}))
+        self.assertTrue(reply_matches({"function": FUNC_REPORT_SPEED}, None))
+
+    def test_request_parser_keeps_handler_and_function_number_separate(self):
+        args = build_parser().parse_args(["request", "--func", "0x0d"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.request_func, FUNC_REPORT_ENCODER)
 
 
 if __name__ == "__main__":
