@@ -7,5 +7,6 @@
 void robotcar_zephyr_io_init(struct robotcar_command_io *io);
 void robotcar_zephyr_report_io_init(struct robotcar_report_io *io);
 bool robotcar_zephyr_io_auto_report_enabled(void);
+void robotcar_zephyr_io_tick_10ms(void);
 
 #endif

@@ -1,5 +1,7 @@
 #include "robotcar_zephyr_io.h"
 
+#include "robotcar/rgb.h"
+
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/uart.h>
@@ -29,6 +31,7 @@ struct robotcar_zephyr_io_state {
 	uint8_t oled_flag;
 	uint8_t test_mode;
 	struct robotcar_report_snapshot report_snapshot;
+	struct robotcar_rgb_state rgb;
 };
 
 static struct robotcar_zephyr_io_state io_state = {
@@ -56,6 +59,15 @@ static void set_motor_pwm(void *user, const int16_t pwm[4])
 	printk("motor pwm %d %d %d %d\n", pwm[0], pwm[1], pwm[2], pwm[3]);
 }
 
+static void set_rgb(void *user, uint8_t index, uint8_t red, uint8_t green,
+		    uint8_t blue)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	(void)robotcar_rgb_set_color(&state->rgb, index, red, green, blue);
+	printk("rgb index=%u r=%u g=%u b=%u\n", index, red, green, blue);
+}
+
 static void set_motion(void *user, struct robotcar_motion_command command,
 		       bool yaw_adjust)
 {
@@ -72,7 +84,10 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 static void set_rgb_effect(void *user, uint8_t effect, uint8_t speed,
 			   uint8_t color)
 {
-	ARG_UNUSED(user);
+	struct robotcar_zephyr_io_state *state = user;
+
+	(void)robotcar_rgb_set_effect(&state->rgb, effect, speed);
+	(void)robotcar_rgb_set_breathing_color(&state->rgb, color);
 	printk("rgb effect=%u speed=%u color=%u\n", effect, speed, color);
 }
 
@@ -89,6 +104,9 @@ static void reset_state(void *user)
 	struct robotcar_zephyr_io_state *state = user;
 
 	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+	robotcar_rgb_clear(&state->rgb);
+	(void)robotcar_rgb_set_effect(&state->rgb, ROBOTCAR_RGB_NO_EFFECT,
+				      ROBOTCAR_RGB_DEFAULT_SPEED);
 	printk("reset state\n");
 }
 
@@ -211,10 +229,12 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 		return;
 	}
 
+	robotcar_rgb_init(&io_state.rgb);
 	*io = (struct robotcar_command_io){
 		.user = &io_state,
 		.set_auto_report = set_auto_report,
 		.set_beep = set_beep,
+		.set_rgb = set_rgb,
 		.set_rgb_effect = set_rgb_effect,
 		.set_motor_pwm = set_motor_pwm,
 		.set_motion = set_motion,
@@ -247,4 +267,9 @@ void robotcar_zephyr_report_io_init(struct robotcar_report_io *io)
 bool robotcar_zephyr_io_auto_report_enabled(void)
 {
 	return io_state.auto_report;
+}
+
+void robotcar_zephyr_io_tick_10ms(void)
+{
+	(void)robotcar_rgb_tick(&io_state.rgb);
 }

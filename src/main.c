@@ -52,11 +52,18 @@ int main(void)
 	robotcar_protocol_parser_init(&host_parser, ROBOTCAR_PTO_DEVICE_ID);
 
 	printk("RobotCar Zephyr firmware started\n");
+	uint8_t ten_ms_divider = 0u;
+
 	while (true) {
 		process_host_uart();
 		robotcar_report_service_set_enabled(
 			&report_service, robotcar_zephyr_io_auto_report_enabled());
 		(void)robotcar_report_service_tick(&report_service);
+		ten_ms_divider++;
+		if (ten_ms_divider >= 10u) {
+			ten_ms_divider = 0u;
+			robotcar_zephyr_io_tick_10ms();
+		}
 		k_sleep(K_MSEC(1));
 	}
 }
