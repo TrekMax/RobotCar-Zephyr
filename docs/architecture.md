@@ -34,6 +34,7 @@ ISR 只向 `k_msgq` 或 `ring_buf` 写入数据。CAN RX 不再直接调用命�
 - `settings`：Flash 参数默认值、范围校验、版本迁移。
 - `sbus`：25 字节 SBUS 帧状态机和通道解码。
 - `battery`：电池电压阈值、异常计数、低压/过压锁定状态，不直接读取 ADC。
+- `rgb`：14 颗灯的颜色缓存、特效状态和电池电量显示公式，不直接驱动 SPI/PWM。
 - `actuator_model`：电机、PWM 舵机、总线舵机命令模型。
 
 ## 硬件抽象接口
