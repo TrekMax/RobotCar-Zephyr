@@ -36,6 +36,7 @@
 | M4 B | TIM1 CCR3N | PB1 |
 
 PWM 最大计数为 `3600`。非 Sunrise 车型死区补偿为 `1600`，Sunrise 为 `2000`。
+为兼容旧固件 `Motor_Set_Pwm()`，M1/M2 在最终输出到 A/B 通道前会反向，M3/M4 保持原方向。
 
 ## 编码器
 

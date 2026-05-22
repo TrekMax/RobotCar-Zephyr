@@ -64,7 +64,7 @@ int robotcar_zephyr_motor_pwm_set(const int16_t pwm[4])
 
 	for (size_t i = 0; i < 4u; i++) {
 		const struct robotcar_motor_pwm_pair pair =
-			robotcar_motor_pwm_split(pwm[i]);
+			robotcar_motor_pwm_split_for_motor((uint8_t)i, pwm[i]);
 		int ret = set_one_output(&motor_outputs[i][0], pair.forward);
 
 		if (ret != 0) {

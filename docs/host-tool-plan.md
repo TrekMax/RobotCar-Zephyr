@@ -14,6 +14,7 @@
 - `auto-report on|off`：开关自动上报，可选保存。
 - `motion --vx --vy --vz`：发送 `FUNC_MOTION` 控制命令。
 - `motor --m1 --m2 --m3 --m4`：发送四路开环电机百分比。
+- `motor-state`：读取固件当前四路 PWM 命令，排查上位机命令链路。
 - `stop`：发送 `FUNC_RESET_STATE` 急停/复位状态。
 - `beep --ms`：蜂鸣器测试。
 - `request --func --param`：通用请求入口。
@@ -60,4 +61,5 @@
 - 第二阶段参数查询已完成：固件支持请求车型、电机 PID、偏航 PID、CAN 蜂鸣、OLED 页和测试模式；上位机 `params` 命令可直接解码显示。
 - 参数查询实测返回：`car_type value=1`，`motor_pid kp=0.800 ki=0.060 kd=0.500`，`yaw_pid kp=0.400 ki=0.000 kd=0.100`。
 - 第三阶段电机 PWM 已启动：新增平台无关 `motor_pwm` 拆分测试，Zephyr 侧接入 TIM8/TIM1 八路 PWM；已烧录并通过 `motor --m1 0 --m2 0 --m3 0 --m4 0` 和 `stop` 安全 smoke test。
+- 电机无动作排查：已恢复旧固件死区补偿，`motor-state` 可读取固件内 PWM 命令；M1/M2 最终输出方向按旧固件反向。
 - 剩余风险：尚未执行非零占空比、电机方向、编码器闭环和地面运动测试。

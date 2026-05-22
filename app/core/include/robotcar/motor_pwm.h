@@ -11,5 +11,7 @@ struct robotcar_motor_pwm_pair {
 };
 
 struct robotcar_motor_pwm_pair robotcar_motor_pwm_split(int16_t command);
+struct robotcar_motor_pwm_pair robotcar_motor_pwm_split_for_motor(uint8_t motor_id,
+								  int16_t command);
 
 #endif

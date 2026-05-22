@@ -19,3 +19,13 @@ struct robotcar_motor_pwm_pair robotcar_motor_pwm_split(int16_t command)
 			       (uint16_t)reverse;
 	return pair;
 }
+
+struct robotcar_motor_pwm_pair robotcar_motor_pwm_split_for_motor(uint8_t motor_id,
+								  int16_t command)
+{
+	if (motor_id < 2u) {
+		command = (int16_t)-command;
+	}
+
+	return robotcar_motor_pwm_split(command);
+}
