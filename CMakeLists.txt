@@ -10,4 +10,5 @@ target_sources(app PRIVATE
 	src/main.c
 	app/core/protocol.c
 	app/core/pid.c
+	app/core/motion.c
 )
