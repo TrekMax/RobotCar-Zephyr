@@ -27,9 +27,20 @@ struct robotcar_command_io {
 	void (*set_pwm_servo_all)(void *user, const uint8_t angles[4]);
 	void (*set_rgb)(void *user, uint8_t index, uint8_t red, uint8_t green,
 			uint8_t blue);
+	void (*set_rgb_effect)(void *user, uint8_t effect, uint8_t speed,
+			       uint8_t color);
 	void (*set_motor_pwm)(void *user, const int16_t pwm[4]);
 	void (*set_motion)(void *user, struct robotcar_motion_command command,
 			   bool yaw_adjust);
+	void (*set_car_run)(void *user, uint8_t state, uint16_t speed,
+			    bool yaw_adjust);
+	void (*reset_state)(void *user);
+	void (*request_data)(void *user, uint8_t request, uint8_t param);
+	void (*set_can_rx_beep)(void *user, bool enabled);
+	void (*set_oled_flag)(void *user, uint8_t flag);
+	void (*reset_flash)(void *user);
+	void (*set_test_mode)(void *user, uint8_t mode);
+	void (*clear_yaw)(void *user);
 	int (*send_bus_servo)(void *user, const uint8_t *data, size_t len);
 	void (*save_settings)(void *user, const struct robotcar_settings *settings);
 };
