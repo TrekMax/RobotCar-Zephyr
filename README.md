@@ -2,7 +2,7 @@
 
 本项目用于将现有 ROS-Driver-Board / Rosmaster STM32F103RC 固件重写为 Zephyr 应用。
 
-当前已完成 Zephyr 工程骨架、协议/PID/运动学/SBUS/总线舵机/PWM 舵机/配置模型等平台无关核心，以及命令服务、闭环控制服务和 USART1/USART3 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
+当前已完成 Zephyr 工程骨架、协议/自动上报打包/PID/运动学/SBUS/总线舵机/PWM 舵机/配置模型等平台无关核心，以及命令服务、闭环控制服务和 USART1/USART3 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
 
 ## 目标
 
@@ -39,4 +39,4 @@ west build -b native_sim tests/protocol -d build/tests/protocol
 west build -t run -d build/tests/protocol
 ```
 
-当前测试目录：`protocol`、`pid`、`motion`、`sbus`、`bus_servo`、`pwm_servo`、`settings`、`command_service`、`control_service`。
+当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`sbus`、`bus_servo`、`pwm_servo`、`settings`、`command_service`、`control_service`。

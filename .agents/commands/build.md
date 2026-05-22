@@ -17,7 +17,7 @@ west build -t run -d build/tests/<test-name>
 当前测试名：
 
 ```sh
-protocol pid motion sbus bus_servo pwm_servo settings command_service control_service
+protocol report_packet pid motion sbus bus_servo pwm_servo settings command_service control_service
 ```
 
 ## 固件构建
