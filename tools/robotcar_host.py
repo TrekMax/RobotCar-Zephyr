@@ -25,8 +25,23 @@ FUNC_REPORT_ICM_RAW = 0x0E
 FUNC_RESET_STATE = 0x0F
 FUNC_MOTOR = 0x10
 FUNC_MOTION = 0x12
+FUNC_SET_MOTOR_PID = 0x13
+FUNC_SET_YAW_PID = 0x14
+FUNC_CAR_TYPE = 0x15
 FUNC_REQUEST_DATA = 0x50
 FUNC_VERSION = 0x51
+FUNC_CAN_RX_BEEP = 0x60
+FUNC_OLED_FLAG = 0x70
+FUNC_TEST_MODE = 0xA1
+
+PARAM_REQUESTS = (
+    FUNC_CAR_TYPE,
+    FUNC_SET_MOTOR_PID,
+    FUNC_SET_YAW_PID,
+    FUNC_CAN_RX_BEEP,
+    FUNC_OLED_FLAG,
+    FUNC_TEST_MODE,
+)
 
 
 class ProtocolError(ValueError):
@@ -199,6 +214,33 @@ def decode_reply(frame: bytes) -> dict[str, object]:
                 "raw": [roll, pitch, yaw],
             }
         )
+    elif function == FUNC_CAR_TYPE:
+        if len(payload) < 2:
+            raise ProtocolError("car type payload too short")
+        result.update({"name": "car_type", "car_type": payload[0]})
+    elif function in (FUNC_SET_MOTOR_PID, FUNC_SET_YAW_PID):
+        if len(payload) < 6:
+            raise ProtocolError("pid payload too short")
+        result.update(
+            {
+                "name": "motor_pid"
+                if function == FUNC_SET_MOTOR_PID
+                else "yaw_pid",
+                "kp": _read_u16(payload, 0) / 1000.0,
+                "ki": _read_u16(payload, 2) / 1000.0,
+                "kd": _read_u16(payload, 4) / 1000.0,
+                "raw": [_read_u16(payload, offset) for offset in range(0, 6, 2)],
+            }
+        )
+    elif function in (FUNC_CAN_RX_BEEP, FUNC_OLED_FLAG, FUNC_TEST_MODE):
+        if len(payload) < 1:
+            raise ProtocolError("state payload too short")
+        names = {
+            FUNC_CAN_RX_BEEP: "can_rx_beep",
+            FUNC_OLED_FLAG: "oled_flag",
+            FUNC_TEST_MODE: "test_mode",
+        }
+        result.update({"name": names[function], "value": payload[0]})
     else:
         result.update({"name": f"func_0x{function:02X}"})
 
@@ -223,6 +265,10 @@ def _validate_frame(frame: bytes, expected_device_id: int) -> None:
 
 def _read_i16(payload: bytes, offset: int) -> int:
     return int.from_bytes(payload[offset : offset + 2], "little", signed=True)
+
+
+def _read_u16(payload: bytes, offset: int) -> int:
+    return int.from_bytes(payload[offset : offset + 2], "little", signed=False)
 
 
 def _read_i32(payload: bytes, offset: int) -> int:
@@ -322,6 +368,15 @@ def _format_reply(reply: dict[str, object]) -> str:
         )
     if name == "attitude":
         return f"attitude roll={reply['roll']:.4f} pitch={reply['pitch']:.4f} yaw={reply['yaw']:.4f}"
+    if name == "car_type":
+        return f"car_type value={reply['car_type']}"
+    if name in ("motor_pid", "yaw_pid"):
+        return (
+            f"{name} kp={reply['kp']:.3f} ki={reply['ki']:.3f} "
+            f"kd={reply['kd']:.3f}"
+        )
+    if name in ("can_rx_beep", "oled_flag", "test_mode"):
+        return f"{name} value={reply['value']}"
     payload = reply["payload"]
     assert isinstance(payload, bytes)
     return f"{name} payload={payload.hex(' ')}"
@@ -353,6 +408,19 @@ def _command_status(args: argparse.Namespace) -> int:
             time.sleep(0.05)
         args.monitor = True
         return _read_for(args, ser)
+
+
+def _command_params(args: argparse.Namespace) -> int:
+    status = 0
+    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+        for function in PARAM_REQUESTS:
+            ser.write(_request_frame(function, 0))
+            ser.flush()
+            result = _read_for(args, ser, expected_functions={function})
+            if result != 0:
+                status = result
+            time.sleep(0.02)
+    return status
 
 
 def _command_auto_report(args: argparse.Namespace) -> int:
@@ -406,6 +474,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     status = sub.add_parser("status")
     status.set_defaults(func=_command_status)
+
+    params = sub.add_parser("params")
+    params.set_defaults(func=_command_params)
 
     auto = sub.add_parser("auto-report")
     auto.add_argument("state", choices=("on", "off"))
