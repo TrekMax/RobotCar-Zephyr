@@ -59,3 +59,5 @@
 - 实测通过：`version` 返回 `V3.5`，`motion --vx 123 --vy -45 --vz 67` 后 speed 上报同步变化，`stop` 后速度归零，`auto-report off/on` 可关闭和恢复周期上报。
 - 第二阶段参数查询已完成：固件支持请求车型、电机 PID、偏航 PID、CAN 蜂鸣、OLED 页和测试模式；上位机 `params` 命令可直接解码显示。
 - 参数查询实测返回：`car_type value=1`，`motor_pid kp=0.800 ki=0.060 kd=0.500`，`yaw_pid kp=0.400 ki=0.000 kd=0.100`。
+- 第三阶段电机 PWM 已启动：新增平台无关 `motor_pwm` 拆分测试，Zephyr 侧接入 TIM8/TIM1 八路 PWM；已烧录并通过 `motor --m1 0 --m2 0 --m3 0 --m4 0` 和 `stop` 安全 smoke test。
+- 剩余风险：尚未执行非零占空比、电机方向、编码器闭环和地面运动测试。

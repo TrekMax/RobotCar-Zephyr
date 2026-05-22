@@ -39,7 +39,7 @@ west build -b native_sim tests/protocol -d build/tests/protocol
 west build -t run -d build/tests/protocol
 ```
 
-当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
+当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`motor_pwm`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
 
 ## 上位机调试
 
@@ -51,7 +51,9 @@ python3 tools/robotcar_host.py version
 python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
+python3 tools/robotcar_host.py motor --m1 0 --m2 0 --m3 0 --m4 0
 python3 tools/robotcar_host.py stop
 ```
 
 USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具会独占打开串口并解析协议包；不要并行运行 `picocom`、`monitor` 或其他串口程序。
+非零 `motor` 输出会直接驱动 TIM1/TIM8 PWM，必须在车轮悬空、方向确认和急停可用的条件下测试。
