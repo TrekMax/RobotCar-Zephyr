@@ -92,7 +92,7 @@ int main(void)
 		ten_ms_divider++;
 		if (ten_ms_divider >= 10u) {
 			ten_ms_divider = 0u;
-			robotcar_zephyr_io_tick_10ms();
+			robotcar_zephyr_io_tick_10ms(&command_service.settings);
 		}
 		k_sleep(K_MSEC(1));
 	}
