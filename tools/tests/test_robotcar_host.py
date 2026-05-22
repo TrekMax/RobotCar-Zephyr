@@ -18,6 +18,7 @@ from tools.robotcar_host import (
     build_parser,
     checksum,
     decode_reply,
+    format_trace_row,
     pack_frame,
     reply_matches,
 )
@@ -158,6 +159,43 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "speed-state")
+
+    def test_motion_trace_parser_registers_command_handler(self):
+        args = build_parser().parse_args(
+            [
+                "motion-trace",
+                "--vx",
+                "100",
+                "--vy",
+                "0",
+                "--vz",
+                "0",
+                "--duration",
+                "1.5",
+                "--interval",
+                "0.2",
+            ]
+        )
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "motion-trace")
+        self.assertEqual(args.vx, 100)
+        self.assertEqual(args.duration, 1.5)
+        self.assertEqual(args.interval, 0.2)
+
+    def test_format_trace_row_outputs_stable_csv_columns(self):
+        row = format_trace_row(
+            elapsed_s=0.25,
+            target=(100, 0, -50),
+            speed={"vx": 91, "vy": 2, "vz": -44},
+            motor={"pwm": [2050, 2060, 2040, 2070]},
+            encoder={"counts": [10, 11, 12, 13]},
+        )
+
+        self.assertEqual(
+            row,
+            "0.250,100,0,-50,91,2,-44,2050,2060,2040,2070,10,11,12,13",
+        )
 
 
 if __name__ == "__main__":
