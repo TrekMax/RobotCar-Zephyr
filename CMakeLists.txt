@@ -19,4 +19,5 @@ target_sources(app PRIVATE
 	app/core/bus_servo.c
 	app/core/settings.c
 	app/services/command_service.c
+	app/services/control_service.c
 )
