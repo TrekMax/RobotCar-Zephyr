@@ -22,4 +22,5 @@ target_sources(app PRIVATE
 	app/core/settings.c
 	app/services/command_service.c
 	app/services/control_service.c
+	app/services/report_service.c
 )
