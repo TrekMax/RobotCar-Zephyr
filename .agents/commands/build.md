@@ -3,6 +3,7 @@
 ## Zephyr 环境
 
 从 Zephyr workspace 根目录或本项目目录均可构建。默认 workspace 位于 `/home/trekmax/zephyrproject`。
+若 `west` 未在 `PATH` 中，使用 `/home/trekmax/zephyrproject/.venv/bin/west`。
 
 ## 单元测试
 
@@ -12,6 +13,12 @@ west build -t run -d build/tests/<test-name>
 ```
 
 用于运行平台无关模块测试，例如协议解析、PID、运动学和参数校验。
+
+当前测试名：
+
+```sh
+protocol pid motion sbus bus_servo settings command_service control_service
+```
 
 ## 固件构建
 

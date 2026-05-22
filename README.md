@@ -2,7 +2,7 @@
 
 本项目用于将现有 ROS-Driver-Board / Rosmaster STM32F103RC 固件重写为 Zephyr 应用。
 
-当前阶段仅包含项目规范和设计文档。实现阶段将遵循 TDD：先提交测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
+当前已完成 Zephyr 工程骨架、协议/PID/运动学/SBUS/总线舵机/配置模型等平台无关核心，以及命令服务、闭环控制服务和 USART1/USART3 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
 
 ## 目标
 
@@ -19,3 +19,24 @@
 - `docs/protocol.md`：串口和 CAN 协议。
 - `docs/test-plan.md`：TDD 测试计划。
 - `docs/migration-plan.md`：迁移阶段和提交计划。
+
+## 构建
+
+如果 `west` 未加入 `PATH`，使用 `/home/trekmax/zephyrproject/.venv/bin/west`。
+
+```sh
+west build -b robotcar_stm32f103rc . -d build/robotcar
+```
+
+固件输出位于 `build/robotcar/zephyr/`，包括 `zephyr.elf`、`zephyr.hex` 和 `zephyr.bin`。
+
+## 测试
+
+单元测试使用 `native_sim`：
+
+```sh
+west build -b native_sim tests/protocol -d build/tests/protocol
+west build -t run -d build/tests/protocol
+```
+
+当前测试目录：`protocol`、`pid`、`motion`、`sbus`、`bus_servo`、`settings`、`command_service`、`control_service`。
