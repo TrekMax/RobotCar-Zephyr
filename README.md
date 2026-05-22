@@ -48,6 +48,7 @@ west build -t run -d build/tests/protocol
 ```sh
 python3 tools/robotcar_host.py monitor
 python3 tools/robotcar_host.py version
+python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
 python3 tools/robotcar_host.py stop

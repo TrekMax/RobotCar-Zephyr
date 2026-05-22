@@ -13,6 +13,7 @@ python3 -m unittest discover -s tools/tests -v
 ```sh
 python3 tools/robotcar_host.py monitor
 python3 tools/robotcar_host.py version
+python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py status
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
@@ -27,6 +28,7 @@ python3 tools/robotcar_host.py stop
 
 ```sh
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 version
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 params
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 motion --vx 123 --vy -45 --vz 67
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 request --func 0x0a
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 stop
@@ -35,4 +37,4 @@ python3 tools/robotcar_host.py --port /dev/ttyUSB0 auto-report off
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 auto-report on
 ```
 
-期望结果：版本返回 `V3.5`；motion 后 speed 上报与命令一致；stop 后 speed 为 0；auto-report off 后 monitor 无周期输出，on 后恢复。
+期望结果：版本返回 `V3.5`；params 返回车型、motor/yaw PID 和运行状态；motion 后 speed 上报与命令一致；stop 后 speed 为 0；auto-report off 后 monitor 无周期输出，on 后恢复。

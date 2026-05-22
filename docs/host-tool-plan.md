@@ -57,3 +57,5 @@
 - 固件 USART1 改为纯协议通道：关闭 console/boot banner/printk，避免文本日志混入二进制协议。
 - 固件 host UART RX 改为中断接收并通过消息队列交给主循环解析，避免 115200 bps 下轮询接收丢字节。
 - 实测通过：`version` 返回 `V3.5`，`motion --vx 123 --vy -45 --vz 67` 后 speed 上报同步变化，`stop` 后速度归零，`auto-report off/on` 可关闭和恢复周期上报。
+- 第二阶段参数查询已完成：固件支持请求车型、电机 PID、偏航 PID、CAN 蜂鸣、OLED 页和测试模式；上位机 `params` 命令可直接解码显示。
+- 参数查询实测返回：`car_type value=1`，`motor_pid kp=0.800 ki=0.060 kd=0.500`，`yaw_pid kp=0.400 ki=0.000 kd=0.100`。
