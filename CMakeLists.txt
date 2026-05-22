@@ -11,4 +11,5 @@ target_sources(app PRIVATE
 	app/core/protocol.c
 	app/core/pid.c
 	app/core/motion.c
+	app/core/sbus.c
 )
