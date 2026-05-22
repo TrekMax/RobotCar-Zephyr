@@ -20,3 +20,19 @@ python3 tools/robotcar_host.py stop
 ```
 
 如果系统没有 `pyserial`，需要先安装 Python 串口依赖。
+
+## 硬件验收顺序
+
+串口命令必须串行执行，不能同时运行多个 monitor/request 进程：
+
+```sh
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 version
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 motion --vx 123 --vy -45 --vz 67
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 request --func 0x0a
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 stop
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 request --func 0x0a
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 auto-report off
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 auto-report on
+```
+
+期望结果：版本返回 `V3.5`；motion 后 speed 上报与命令一致；stop 后 speed 为 0；auto-report off 后 monitor 无周期输出，on 后恢复。

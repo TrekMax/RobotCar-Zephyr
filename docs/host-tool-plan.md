@@ -2,7 +2,7 @@
 
 ## 背景
 
-当前 USART1 同时输出 Zephyr 文本日志和旧固件兼容二进制协议包。`picocom` 可用于确认启动日志，但不能用于查看自动上报内容；上位机必须按 `FF FB len func payload checksum` 解析返回包。
+上位机通过 USART1 与固件通信，数据格式为旧固件兼容二进制协议包。该串口已配置为纯协议通道，不再输出 Zephyr 启动文本；不要用文本终端判断自动上报内容是否乱码，上位机必须按 `FF FB len func payload checksum` 解析返回包。
 
 ## 第一阶段：CLI 调试工具
 
@@ -45,3 +45,15 @@
 - Python 协议编解码有单元测试覆盖正常帧、错校验、半帧和主要返回包解码。
 - CLI 在 `/dev/ttyUSB0` 上可关闭自动上报、请求版本、发送急停和运动命令。
 - 固件新增协议能力必须通过 `native_sim` 测试和 `robotcar_stm32f103rc` 构建。
+
+## 执行记录
+
+### 2026-05-23
+
+- 已实现 `tools/robotcar_host.py` CLI，支持监控、版本、状态、自动上报开关、运动、开环电机、急停、蜂鸣器和通用请求。
+- 修复请求等待逻辑：`version`、`request` 会过滤无关自动上报帧，避免把 encoder/speed 误判为目标返回。
+- 修复 `request --func` 与 argparse 命令处理函数字段冲突。
+- 串口打开改为独占访问，并拉低 DTR/RTS，避免多个工具同时读写 `/dev/ttyUSB0`。
+- 固件 USART1 改为纯协议通道：关闭 console/boot banner/printk，避免文本日志混入二进制协议。
+- 固件 host UART RX 改为中断接收并通过消息队列交给主循环解析，避免 115200 bps 下轮询接收丢字节。
+- 实测通过：`version` 返回 `V3.5`，`motion --vx 123 --vy -45 --vz 67` 后 speed 上报同步变化，`stop` 后速度归零，`auto-report off/on` 可关闭和恢复周期上报。

@@ -61,7 +61,7 @@ PWM 最大计数为 `3600`。非 Sunrise 车型死区补偿为 `1600`，Sunrise 
 
 ## 待确认点
 
-- `host-uart`、`sbus-uart`、`servo-uart` devicetree alias 已建立；当前代码已轮询 USART1 并使用 USART3 发送总线舵机包。
+- `host-uart`、`sbus-uart`、`servo-uart` devicetree alias 已建立；当前代码已用 USART1 中断接收上位机协议，并使用 USART3 发送总线舵机包。
 - 电机 PWM 与编码器 QDEC 尚未启用到 devicetree。TIM1/TIM8 互补通道和 TIM2 remap1 需要先做最小 smoke test，避免直接写入错误 PWM 极性或编码器方向。
 - RGB 使用 SPI3/PB5 发送类 WS2812 时序，需确认 Zephyr SPI 驱动是否支持所需单线 TX 和 DMA 时序。
 - TIM1 互补输出 `CH2N/CH3N` 的 devicetree PWM 表达需要验证，必要时使用 STM32 LL 适配。

@@ -53,4 +53,4 @@ python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
 python3 tools/robotcar_host.py stop
 ```
 
-该工具解析二进制协议包；不要用文本终端判断自动上报内容是否乱码。
+USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具会独占打开串口并解析协议包；不要并行运行 `picocom`、`monitor` 或其他串口程序。
