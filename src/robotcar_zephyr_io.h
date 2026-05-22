@@ -2,7 +2,10 @@
 #define ROBOTCAR_ZEPHYR_IO_H
 
 #include "robotcar/command_service.h"
+#include "robotcar/report_service.h"
 
 void robotcar_zephyr_io_init(struct robotcar_command_io *io);
+void robotcar_zephyr_report_io_init(struct robotcar_report_io *io);
+bool robotcar_zephyr_io_auto_report_enabled(void);
 
 #endif

@@ -6,6 +6,7 @@
 
 #include "robotcar/command_service.h"
 #include "robotcar/protocol.h"
+#include "robotcar/report_service.h"
 #include "robotcar_zephyr_io.h"
 
 #if DT_NODE_HAS_STATUS(DT_ALIAS(host_uart), okay)
@@ -16,6 +17,7 @@ static const struct device *const host_uart;
 #endif
 
 static struct robotcar_command_service command_service;
+static struct robotcar_report_service report_service;
 static struct robotcar_protocol_parser host_parser;
 
 static void process_host_uart(void)
@@ -41,14 +43,20 @@ static void process_host_uart(void)
 int main(void)
 {
 	struct robotcar_command_io io;
+	struct robotcar_report_io report_io;
 
 	robotcar_zephyr_io_init(&io);
+	robotcar_zephyr_report_io_init(&report_io);
 	robotcar_command_service_init(&command_service, NULL, &io);
+	robotcar_report_service_init(&report_service, &report_io, true);
 	robotcar_protocol_parser_init(&host_parser, ROBOTCAR_PTO_DEVICE_ID);
 
 	printk("RobotCar Zephyr firmware started\n");
 	while (true) {
 		process_host_uart();
+		robotcar_report_service_set_enabled(
+			&report_service, robotcar_zephyr_io_auto_report_enabled());
+		(void)robotcar_report_service_tick(&report_service);
 		k_sleep(K_MSEC(1));
 	}
 }
