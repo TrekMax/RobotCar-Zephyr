@@ -282,6 +282,27 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_imu_attitude_init(&state->imu_attitude)", body)
         self.assertIn("report_snapshot.attitude", body)
 
+    def test_main_receives_can_frames_through_message_queue(self):
+        main = MAIN.read_text(encoding="utf-8")
+
+        self.assertIn("<zephyr/drivers/can.h>", main)
+        self.assertIn("DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus))", main)
+        self.assertIn("K_MSGQ_DEFINE(can_rx_queue", main)
+        self.assertIn("can_add_rx_filter_msgq", main)
+        self.assertIn("can_start(can_dev)", main)
+        self.assertIn("robotcar_protocol_parse_can(frame.data, &command)", main)
+        self.assertIn("robotcar_command_service_handle_frame(&command_service, &command)", main)
+        self.assertIn("process_can_frames()", main)
+
+    def test_can_rx_beep_is_handled_in_io_layer(self):
+        header = HEADER.read_text(encoding="utf-8")
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("void robotcar_zephyr_io_notify_can_rx(void);", header)
+        self.assertIn("robotcar_zephyr_io_notify_can_rx", source)
+        self.assertIn("state->can_rx_beep", source)
+        self.assertIn("robotcar_beep_set(&state->beep, 50u)", source)
+
 
 if __name__ == "__main__":
     unittest.main()

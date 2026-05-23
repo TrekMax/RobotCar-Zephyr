@@ -246,6 +246,23 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_NVS=y", prj_conf)
         self.assertIn("CONFIG_USE_DT_CODE_PARTITION=y", prj_conf)
 
+    def test_can1_uses_legacy_remap_pins_and_1mbps(self):
+        chosen_body = re.search(r"chosen\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(chosen_body)
+        self.assertIn("zephyr,canbus = &can1;", chosen_body.group("body"))
+
+        can1_body = self._overlay_node_body("can1")
+        self.assertIn("can_rx_remap1_pb8", can1_body)
+        self.assertIn("can_tx_remap1_pb9", can1_body)
+        self.assertIn("bus-speed = <1000000>;", can1_body)
+        self.assertIn('status = "okay";', can1_body)
+
+    def test_can_driver_options_are_enabled(self):
+        prj_conf = PRJ_CONF.read_text(encoding="utf-8")
+
+        self.assertIn("CONFIG_CAN=y", prj_conf)
+        self.assertIn("CONFIG_CAN_STM32_BXCAN=y", prj_conf)
+
 
 if __name__ == "__main__":
     unittest.main()
