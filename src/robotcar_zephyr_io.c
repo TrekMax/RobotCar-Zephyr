@@ -633,7 +633,14 @@ static void set_test_mode(void *user, uint8_t mode)
 
 static void clear_yaw(void *user)
 {
-	ARG_UNUSED(user);
+	struct robotcar_zephyr_io_state *state = user;
+
+	if (state == NULL) {
+		return;
+	}
+
+	robotcar_imu_attitude_init(&state->imu_attitude);
+	state->report_snapshot.attitude = (struct robotcar_report_attitude){ 0 };
 	printk("clear yaw requested\n");
 }
 

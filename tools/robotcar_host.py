@@ -36,6 +36,7 @@ FUNC_VERSION = 0x51
 FUNC_CAN_RX_BEEP = 0x60
 FUNC_OLED_FLAG = 0x70
 FUNC_TEST_MODE = 0xA1
+FUNC_TEST_CLEAR_YAW = 0xA2
 
 PARAM_REQUESTS = (
     FUNC_CAR_TYPE,
@@ -198,6 +199,10 @@ def build_oled_flag(flag: int) -> bytes:
     if not 0 <= flag <= 4:
         raise ProtocolError("oled flag must be in [0, 4]")
     return pack_frame(FUNC_OLED_FLAG, bytes([flag]))
+
+
+def build_clear_yaw() -> bytes:
+    return pack_frame(FUNC_TEST_CLEAR_YAW, bytes([1]))
 
 
 def decode_reply(frame: bytes) -> dict[str, object]:
@@ -661,6 +666,10 @@ def _command_attitude_state(args: argparse.Namespace) -> int:
     )
 
 
+def _command_clear_yaw(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(args, build_clear_yaw())
+
+
 def _command_motion_trace(args: argparse.Namespace) -> int:
     if args.duration <= 0.0:
         raise SystemExit("--duration must be > 0")
@@ -774,6 +783,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     attitude_state = sub.add_parser("attitude-state")
     attitude_state.set_defaults(func=_command_attitude_state)
+
+    clear_yaw = sub.add_parser("clear-yaw")
+    clear_yaw.set_defaults(func=_command_clear_yaw)
 
     trace = sub.add_parser("motion-trace")
     trace.add_argument("--vx", type=int, required=True)
