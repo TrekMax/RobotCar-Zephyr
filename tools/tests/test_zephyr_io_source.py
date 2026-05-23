@@ -304,9 +304,10 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("uart_irq_callback_user_data_set(sbus_uart, sbus_uart_isr, NULL)", main)
         self.assertIn("robotcar_sbus_parser_init(&sbus_parser)", main)
         self.assertIn("robotcar_sbus_parse_byte(&sbus_parser, byte, &sbus_frame)", main)
-        self.assertIn(
-            "robotcar_sbus_to_motion(command_service.settings.car_type, &sbus_frame, &command)",
+        self.assertRegex(
             main,
+            r"robotcar_sbus_to_motion\(\s*command_service\.settings\.car_type,\s*"
+            r"&sbus_frame,\s*&command\)",
         )
         self.assertIn("ROBOTCAR_FUNC_MOTION", main)
         self.assertIn("robotcar_command_service_handle_frame(&command_service, &motion_frame)", main)

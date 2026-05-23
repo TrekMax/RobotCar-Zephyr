@@ -8,6 +8,7 @@
 #include "robotcar/command_service.h"
 #include "robotcar/protocol.h"
 #include "robotcar/report_service.h"
+#include "robotcar/sbus.h"
 #include "robotcar_settings_storage.h"
 #include "robotcar_zephyr_io.h"
 
@@ -16,6 +17,13 @@
 static const struct device *const host_uart = DEVICE_DT_GET(HOST_UART_NODE);
 #else
 static const struct device *const host_uart;
+#endif
+
+#if DT_NODE_HAS_STATUS(DT_ALIAS(sbus_uart), okay)
+#define SBUS_UART_NODE DT_ALIAS(sbus_uart)
+static const struct device *const sbus_uart = DEVICE_DT_GET(SBUS_UART_NODE);
+#else
+static const struct device *const sbus_uart;
 #endif
 
 #if DT_HAS_CHOSEN(zephyr_canbus)
@@ -28,7 +36,9 @@ static const struct device *const can_dev;
 static struct robotcar_command_service command_service;
 static struct robotcar_report_service report_service;
 static struct robotcar_protocol_parser host_parser;
+static struct robotcar_sbus_parser sbus_parser;
 K_MSGQ_DEFINE(host_uart_rx_queue, sizeof(uint8_t), 128, 1);
+K_MSGQ_DEFINE(sbus_uart_rx_queue, sizeof(uint8_t), 128, 1);
 K_MSGQ_DEFINE(can_rx_queue, sizeof(struct can_frame), 16, 4);
 
 static void host_uart_isr(const struct device *dev, void *user_data)
@@ -49,6 +59,24 @@ static void host_uart_isr(const struct device *dev, void *user_data)
 	}
 }
 
+static void sbus_uart_isr(const struct device *dev, void *user_data)
+{
+	ARG_UNUSED(user_data);
+
+	while (true) {
+		uart_irq_update(dev);
+		if (!uart_irq_rx_ready(dev)) {
+			break;
+		}
+		uint8_t buffer[16];
+		const int len = uart_fifo_read(dev, buffer, sizeof(buffer));
+
+		for (int i = 0; i < len; i++) {
+			(void)k_msgq_put(&sbus_uart_rx_queue, &buffer[i], K_NO_WAIT);
+		}
+	}
+}
+
 static void init_host_uart_rx(void)
 {
 	if ((host_uart == NULL) || !device_is_ready(host_uart)) {
@@ -57,6 +85,16 @@ static void init_host_uart_rx(void)
 
 	(void)uart_irq_callback_user_data_set(host_uart, host_uart_isr, NULL);
 	uart_irq_rx_enable(host_uart);
+}
+
+static void init_sbus_uart_rx(void)
+{
+	if ((sbus_uart == NULL) || !device_is_ready(sbus_uart)) {
+		return;
+	}
+
+	(void)uart_irq_callback_user_data_set(sbus_uart, sbus_uart_isr, NULL);
+	uart_irq_rx_enable(sbus_uart);
 }
 
 static void init_can_rx(void)
@@ -96,6 +134,55 @@ static void process_host_uart(void)
 	}
 }
 
+static void write_le_i16(uint8_t *out, int16_t value)
+{
+	const uint16_t raw = (uint16_t)value;
+
+	out[0] = (uint8_t)(raw & 0xffu);
+	out[1] = (uint8_t)(raw >> 8);
+}
+
+static void dispatch_sbus_motion(struct robotcar_motion_command command)
+{
+	struct robotcar_frame motion_frame = {
+		.device_id = ROBOTCAR_PTO_DEVICE_ID,
+		.function = ROBOTCAR_FUNC_MOTION,
+		.payload_len = 7u,
+	};
+
+	motion_frame.payload[0] = 0u;
+	write_le_i16(&motion_frame.payload[1], command.vx);
+	write_le_i16(&motion_frame.payload[3], command.vy);
+	write_le_i16(&motion_frame.payload[5], command.vz);
+	(void)robotcar_command_service_handle_frame(&command_service, &motion_frame);
+}
+
+static void process_sbus_uart(void)
+{
+	if ((sbus_uart == NULL) || !device_is_ready(sbus_uart)) {
+		return;
+	}
+
+	uint8_t byte;
+	struct robotcar_sbus_frame sbus_frame;
+	struct robotcar_motion_command command;
+
+	while (k_msgq_get(&sbus_uart_rx_queue, &byte, K_NO_WAIT) == 0) {
+		const enum robotcar_sbus_result result =
+			robotcar_sbus_parse_byte(&sbus_parser, byte, &sbus_frame);
+
+		if (result != ROBOTCAR_SBUS_FRAME_READY) {
+			continue;
+		}
+		if (robotcar_sbus_to_motion(command_service.settings.car_type,
+					    &sbus_frame, &command) == 0) {
+			dispatch_sbus_motion(command);
+		} else {
+			dispatch_sbus_motion((struct robotcar_motion_command){ 0 });
+		}
+	}
+}
+
 static void process_can_frames(void)
 {
 	if ((can_dev == NULL) || !device_is_ready(can_dev)) {
@@ -129,7 +216,9 @@ int main(void)
 	robotcar_command_service_init(&command_service, &initial_settings, &io);
 	robotcar_report_service_init(&report_service, &report_io, true);
 	robotcar_protocol_parser_init(&host_parser, ROBOTCAR_PTO_DEVICE_ID);
+	robotcar_sbus_parser_init(&sbus_parser);
 	init_host_uart_rx();
+	init_sbus_uart_rx();
 	init_can_rx();
 
 	printk("RobotCar Zephyr firmware started\n");
@@ -137,6 +226,7 @@ int main(void)
 
 	while (true) {
 		process_host_uart();
+		process_sbus_uart();
 		process_can_frames();
 		robotcar_report_service_set_enabled(
 			&report_service, robotcar_zephyr_io_auto_report_enabled());
