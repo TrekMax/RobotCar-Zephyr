@@ -193,6 +193,14 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_imu_update_icm20948_snapshot", source)
         self.assertIn("robotcar_imu_clear_snapshot", source)
 
+    def test_tick_updates_icm20948_attitude_snapshot(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("imu_attitude", source)
+        self.assertIn("robotcar_imu_attitude_init", source)
+        self.assertIn("robotcar_imu_update_icm20948_attitude", source)
+        self.assertIn("report_snapshot.attitude", source)
+
 
 if __name__ == "__main__":
     unittest.main()
