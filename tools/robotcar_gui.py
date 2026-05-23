@@ -6,13 +6,14 @@ from __future__ import annotations
 import queue
 import sys
 import time
+import math
 from pathlib import Path
 
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 try:
-    from PyQt6 import QtCore, QtWidgets
+    from PyQt6 import QtCore, QtGui, QtWidgets
 except ImportError as exc:  # pragma: no cover - depends on workstation setup.
     raise SystemExit("missing dependency: install PyQt6 to use the GUI") from exc
 
@@ -32,6 +33,7 @@ from tools.robotcar_gui_model import (
     poll_plan,
 )
 from tools.robotcar_host import FrameParser, ProtocolError, decode_reply, _open_serial
+from tools.robotcar_twin_model import RobotCarTwin
 
 
 class SerialThread(QtCore.QThread):
@@ -132,14 +134,105 @@ class SerialThread(QtCore.QThread):
                     return
 
 
+class TwinCanvas(QtWidgets.QWidget):
+    def __init__(self, twin: RobotCarTwin) -> None:
+        super().__init__()
+        self.twin = twin
+        self.pixels_per_meter = 180.0
+        self.setMinimumSize(460, 260)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override.
+        del event
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.fillRect(self.rect(), QtGui.QColor("#f7f8fa"))
+        self._draw_grid(painter)
+        self._draw_trail(painter)
+        self._draw_robot(painter)
+        self._draw_overlay(painter)
+        painter.end()
+
+    def _center(self) -> QtCore.QPointF:
+        return QtCore.QPointF(self.width() / 2.0, self.height() / 2.0)
+
+    def _to_screen(self, x_m: float, y_m: float) -> QtCore.QPointF:
+        center = self._center()
+        return QtCore.QPointF(
+            center.x() + x_m * self.pixels_per_meter,
+            center.y() - y_m * self.pixels_per_meter,
+        )
+
+    def _draw_grid(self, painter: QtGui.QPainter) -> None:
+        painter.setPen(QtGui.QPen(QtGui.QColor("#e0e3e8"), 1))
+        step = 45
+        for x in range(0, self.width(), step):
+            painter.drawLine(x, 0, x, self.height())
+        for y in range(0, self.height(), step):
+            painter.drawLine(0, y, self.width(), y)
+        origin = self._to_screen(0.0, 0.0)
+        painter.setPen(QtGui.QPen(QtGui.QColor("#9aa3ad"), 1))
+        painter.drawLine(0, int(origin.y()), self.width(), int(origin.y()))
+        painter.drawLine(int(origin.x()), 0, int(origin.x()), self.height())
+
+    def _draw_trail(self, painter: QtGui.QPainter) -> None:
+        if len(self.twin.trail) < 2:
+            return
+        path = QtGui.QPainterPath(self._to_screen(
+            self.twin.trail[0].x_m,
+            self.twin.trail[0].y_m,
+        ))
+        for pose in self.twin.trail[1:]:
+            path.lineTo(self._to_screen(pose.x_m, pose.y_m))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#1976d2"), 2))
+        painter.drawPath(path)
+
+    def _draw_robot(self, painter: QtGui.QPainter) -> None:
+        pose = self.twin.pose
+        length_m = 0.32
+        width_m = 0.22
+        body_points = [
+            (length_m / 2.0, 0.0),
+            (-length_m / 2.0, width_m / 2.0),
+            (-length_m * 0.30, 0.0),
+            (-length_m / 2.0, -width_m / 2.0),
+        ]
+        cos_yaw = math.cos(pose.yaw_rad)
+        sin_yaw = math.sin(pose.yaw_rad)
+        polygon = QtGui.QPolygonF()
+        for x_body, y_body in body_points:
+            x_world = pose.x_m + cos_yaw * x_body - sin_yaw * y_body
+            y_world = pose.y_m + sin_yaw * x_body + cos_yaw * y_body
+            polygon.append(self._to_screen(x_world, y_world))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#1f2933"), 2))
+        painter.setBrush(QtGui.QBrush(QtGui.QColor("#43a047")))
+        painter.drawPolygon(polygon)
+
+        center = self._to_screen(pose.x_m, pose.y_m)
+        nose = self._to_screen(
+            pose.x_m + cos_yaw * 0.24,
+            pose.y_m + sin_yaw * 0.24,
+        )
+        painter.setPen(QtGui.QPen(QtGui.QColor("#b71c1c"), 3))
+        painter.drawLine(center, nose)
+
+    def _draw_overlay(self, painter: QtGui.QPainter) -> None:
+        painter.setPen(QtGui.QPen(QtGui.QColor("#263238"), 1))
+        pose = self.twin.pose
+        text = f"x={pose.x_m:.2f}m y={pose.y_m:.2f}m yaw={pose.yaw_rad:.2f}rad"
+        painter.drawText(10, 20, text)
+
+
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("RobotCar 上位机")
-        self.resize(940, 680)
+        self.resize(1120, 820)
         self.status = GuiStatus()
+        self.twin = RobotCarTwin()
         self.serial_thread: SerialThread | None = None
         self.status_labels: dict[str, QtWidgets.QLabel] = {}
+        self.twin_labels: dict[str, QtWidgets.QLabel] = {}
+        self._last_speed_sample: float | None = None
         self._build_ui()
         self._set_connected(False)
 
@@ -152,6 +245,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         main.addWidget(self._connection_group())
         main.addWidget(self._status_group())
+        main.addWidget(self._twin_group(), 1)
         main.addWidget(self._control_group())
         main.addWidget(self._service_group())
 
@@ -212,6 +306,46 @@ class MainWindow(QtWidgets.QMainWindow):
             grid.addWidget(QtWidgets.QLabel(title), row, 0)
             grid.addWidget(label, row, 1)
         grid.setColumnStretch(1, 1)
+        return group
+
+    def _twin_group(self) -> QtWidgets.QGroupBox:
+        group = QtWidgets.QGroupBox("数字孪生")
+        layout = QtWidgets.QHBoxLayout(group)
+        self.twin_canvas = TwinCanvas(self.twin)
+        layout.addWidget(self.twin_canvas, 1)
+
+        side = QtWidgets.QVBoxLayout()
+        labels = QtWidgets.QGridLayout()
+        for row, (key, title) in enumerate(
+            [
+                ("pose", "位姿"),
+                ("command", "命令"),
+                ("feedback", "反馈"),
+                ("trail", "轨迹点"),
+            ]
+        ):
+            label = QtWidgets.QLabel("-")
+            label.setProperty("value", True)
+            label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.twin_labels[key] = label
+            labels.addWidget(QtWidgets.QLabel(title), row, 0)
+            labels.addWidget(label, row, 1)
+        labels.setColumnStretch(1, 1)
+        side.addLayout(labels)
+
+        reset_pose = QtWidgets.QPushButton("重置原点")
+        reset_pose.clicked.connect(self._reset_twin_pose)
+        clear_trail = QtWidgets.QPushButton("清空轨迹")
+        clear_trail.clicked.connect(self._clear_twin_trail)
+        self.record_trail = QtWidgets.QCheckBox("记录轨迹")
+        self.record_trail.setChecked(True)
+        self.record_trail.toggled.connect(self._set_twin_recording)
+        side.addWidget(reset_pose)
+        side.addWidget(clear_trail)
+        side.addWidget(self.record_trail)
+        side.addStretch(1)
+        layout.addLayout(side)
+        self._update_twin_display()
         return group
 
     def _control_group(self) -> QtWidgets.QGroupBox:
@@ -352,40 +486,44 @@ class MainWindow(QtWidgets.QMainWindow):
         self.port_edit.setEnabled(not connected)
         self.baud_spin.setEnabled(not connected)
 
-    def _send_frame(self, frame: bytes, label: str) -> None:
+    def _send_frame(self, frame: bytes, label: str) -> bool:
         if not self.serial_thread or not self.serial_thread.isRunning():
             self._log("not connected")
-            return
+            return False
         self.serial_thread.send_frame(frame)
         self._log(f"sent {label}")
+        return True
 
     def _send_motion(self) -> None:
+        vx = self.vx_spin.value()
+        vy = self.vy_spin.value()
+        vz = self.vz_spin.value()
+        yaw_adjust = self.motion_yaw_check.isChecked()
         try:
-            frame = build_gui_motion(
-                self.vx_spin.value(),
-                self.vy_spin.value(),
-                self.vz_spin.value(),
-                self.motion_yaw_check.isChecked(),
-            )
+            frame = build_gui_motion(vx, vy, vz, yaw_adjust)
         except GuiInputError as exc:
             self._log(str(exc))
             return
-        self._send_frame(frame, "motion")
+        if self._send_frame(frame, "motion"):
+            self.twin.set_motion_command(vx, vy, vz, yaw_adjust)
+            self._update_twin_display()
 
     def _send_car_run(self, state: str) -> None:
+        speed = self.car_run_speed.value()
+        yaw_adjust = self.car_run_yaw_check.isChecked()
         try:
-            frame = build_gui_car_run(
-                state,
-                self.car_run_speed.value(),
-                self.car_run_yaw_check.isChecked(),
-            )
+            frame = build_gui_car_run(state, speed, yaw_adjust)
         except GuiInputError as exc:
             self._log(str(exc))
             return
-        self._send_frame(frame, f"car-run {state}")
+        if self._send_frame(frame, f"car-run {state}"):
+            self.twin.set_car_run_command(state, speed, yaw_adjust)
+            self._update_twin_display()
 
     def _send_stop(self) -> None:
-        self._send_frame(build_gui_stop(), "stop")
+        if self._send_frame(build_gui_stop(), "stop"):
+            self.twin.set_idle_command()
+            self._update_twin_display()
 
     def _send_oled(self) -> None:
         flag = int(self.oled_combo.currentData())
@@ -412,6 +550,13 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _on_reply(self, reply: dict[str, object]) -> None:
         self.status.update(reply)
+        dt_s = 0.0
+        if reply.get("name") == "speed":
+            now = time.monotonic()
+            if self._last_speed_sample is not None:
+                dt_s = max(0.0, min(1.0, now - self._last_speed_sample))
+            self._last_speed_sample = now
+        self.twin.apply_reply(reply, dt_s=dt_s)
         self.status_labels["version"].setText(self.status.version)
         self.status_labels["speed"].setText(self.status.speed)
         self.status_labels["motor"].setText(self.status.motor)
@@ -421,6 +566,39 @@ class MainWindow(QtWidgets.QMainWindow):
         self.status_labels["motor_pid"].setText(self.status.motor_pid)
         self.status_labels["yaw_pid"].setText(self.status.yaw_pid)
         self.status_labels["last"].setText(self.status.last)
+        self._update_twin_display()
+
+    def _reset_twin_pose(self) -> None:
+        self.twin.reset_pose()
+        self._last_speed_sample = None
+        self._update_twin_display()
+
+    def _clear_twin_trail(self) -> None:
+        self.twin.clear_trail()
+        self._update_twin_display()
+
+    def _set_twin_recording(self, enabled: bool) -> None:
+        self.twin.recording = enabled
+        self._update_twin_display()
+
+    def _update_twin_display(self) -> None:
+        pose = self.twin.pose
+        telemetry = self.twin.telemetry
+        command = self.twin.command
+        self.twin_labels["pose"].setText(
+            f"x {pose.x_m:.3f} m  y {pose.y_m:.3f} m  yaw {pose.yaw_rad:.3f}"
+        )
+        self.twin_labels["command"].setText(
+            f"{command.mode} {command.value} yaw-adjust={int(command.yaw_adjust)}"
+        )
+        self.twin_labels["feedback"].setText(
+            f"vx {telemetry.vx} vy {telemetry.vy} vz {telemetry.vz} "
+            f"bat {telemetry.voltage_v:.1f} V"
+        )
+        self.twin_labels["trail"].setText(
+            f"{len(self.twin.trail)} recording={int(self.twin.recording)}"
+        )
+        self.twin_canvas.update()
 
     def _log(self, text: str) -> None:
         self.log.appendPlainText(time.strftime("%H:%M:%S ") + text)
