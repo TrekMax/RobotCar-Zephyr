@@ -31,10 +31,10 @@
 - 已新增 `app/core/imu.c`，覆盖 ICM20948 12 字节 accel/gyro 大端寄存器解码和快照更新。
 - 已在板级 DTS 接入 `imu-spi = &icm20948`，SPI2 使用 PB13/PB14/PB15 和 PB12 GPIO CS，模式由 `spi-cpol`/`spi-cpha` 描述。
 - 已新增 `src/robotcar_icm20948.c`，启动时校验 `WHO_AM_I=0xEA`，10 ms tick 中读取 `ACCEL_XOUT_H..GYRO_ZOUT_L` 并更新 `FUNC_REPORT_ICM_RAW`。
-- 已新增上位机 `imu-state` 与 `attitude-state` 命令；首版姿态角仍为 0 占位。
+- 已新增上位机 `imu-state` 与 `attitude-state` 命令；姿态角由轻量互补估算器输出，yaw 暂无磁力计校正。
 
 ## 实机验证
 
 - 2026-05-23：`st-info --probe` 识别 F1xx_HD，`st-flash --reset --format=ihex write build/robotcar/zephyr/zephyr.hex` 烧录并校验通过。
 - `/dev/ttyUSB0` 验证 `version`、`params`、`speed-state`、`motor-state` 正常；`imu-state` 返回 ICM20948 raw，例如 `gyro=[-64,-42,56] accel=[4988,10640,11064] compass=[0,0,0]`。
-- `attitude-state` 返回 `roll=0 pitch=0 yaw=0`，符合首版未接入 DMP/融合的边界。
+- `attitude-state` 返回非零姿态，例如 `roll=0.7573 pitch=-0.3135 yaw=0.0256`；yaw 会因 gyro 积分漂移。

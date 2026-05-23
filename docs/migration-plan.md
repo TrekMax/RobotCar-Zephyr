@@ -82,7 +82,7 @@
 
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度和电池保护模型，Flash/NVS 和安全服务硬件接入待补。
-- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出、OLED I2C 显示和 ICM20948 SPI raw 接入；IMU 姿态融合仍需后续实现。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 62196 B / 256 KiB，RAM 8188 B / 48 KiB。
+- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出、OLED I2C 显示、ICM20948 SPI raw 和轻量姿态估算接入；磁力计/DMP 仍需后续实现。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 63284 B / 256 KiB，RAM 8204 B / 48 KiB。
 - 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。
-- 2026-05-23 已烧录 IMU raw 接入固件，串口验证 `imu-state` 返回 ICM20948 accel/gyro 原始数据，`attitude-state` 返回 0 姿态占位，符合当前阶段边界。
+- 2026-05-23 已烧录 IMU 姿态估算固件，串口验证 `imu-state` 返回 ICM20948 accel/gyro 原始数据，`attitude-state` 返回非零 roll/pitch/yaw；yaw 无磁力计校正会漂移。

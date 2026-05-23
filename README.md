@@ -67,5 +67,5 @@ USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具�
 非零 `motor` 输出会直接驱动 TIM1/TIM8 PWM，必须在车轮悬空、方向确认和急停可用的条件下测试。
 `pid motor|yaw` 默认只修改运行时参数，确认稳定后再加 `--save` 写入固件保存校验。
 `speed-state` 会返回当前速度快照和电池电压，电压来自 PC4 / ADC1 IN14，单位显示为 V。
-`imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 首版返回 0 姿态占位，DMP/融合算法另行接入。
+`imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 使用轻量互补估算器返回 roll/pitch/yaw，yaw 无磁力计校正会漂移。
 `oled --flag` 页面定义：`0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。

@@ -25,3 +25,10 @@
 - 轴向符号可能与旧 DMP 输出存在差异，需要实机倾斜对比后再定型。
 - 无磁力计校正时 yaw 长时间漂移不可避免，后续接入 AK09916 或 DMP 后再提升。
 - 使用 `atan2f/sqrtf` 会增加少量 Flash 占用，需要持续记录资源变化。
+
+## 当前状态
+
+- 已实现平台无关 `robotcar_imu_attitude_estimator`，`tests/imu` 覆盖水平姿态、roll/pitch、yaw 积分和边界参数。
+- 已在 Zephyr 10 ms IO tick 中接入姿态更新，`FUNC_REPORT_IMU_ATT` 返回估算后的 roll/pitch/yaw。
+- 2026-05-23 STM32F103RC 构建通过，资源占用 Flash 63284 B / 256 KiB，RAM 8204 B / 48 KiB。
+- 2026-05-23 烧录后 `/dev/ttyUSB0` 验证 `attitude-state` 返回 `roll=0.7573 pitch=-0.3135 yaw=0.0256`，连续读取 yaw 按 gyro 积分缓慢变化。

@@ -77,7 +77,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端有符号累计计数。
 - MPU9250 原始值：`FF FB 15 0B gyro[3] accel[3] compass[3] checksum`，每项 16 位小端有符号值。
 - ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为 16 位小端有符号值。Zephyr 首版返回 ICM20948 accel/gyro 原始寄存器值，`compass[3]` 暂为 0。
-- IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。Zephyr 首版未接入 DMP/融合，ICM20948 就绪时返回 0 姿态占位。
+- IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。Zephyr 首版使用 accel/gyro 互补估算器；yaw 未使用磁力计校正，会随时间漂移。
 - PID：`FF FB 09 func P_L P_H I_L I_H D_L D_H checksum`，`func` 为 `0x13` 或 `0x14`，P/I/D 按实际值乘 1000 后以 16 位小端返回。
 - 单字节运行状态：`FF FB 04 func value checksum`，用于 `FUNC_CAN_RX_BEEP`、`FUNC_OLED_FLAG`、`FUNC_TESE_MODE` 等运行时开关或状态。
 
