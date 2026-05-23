@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 
@@ -200,6 +201,15 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_imu_attitude_init", source)
         self.assertIn("robotcar_imu_update_icm20948_attitude", source)
         self.assertIn("report_snapshot.attitude", source)
+
+    def test_clear_yaw_resets_imu_attitude_estimator(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        match = re.search(r"static void clear_yaw\(.*?^}", source, re.S | re.M)
+
+        self.assertIsNotNone(match)
+        body = match.group(0)
+        self.assertIn("robotcar_imu_attitude_init(&state->imu_attitude)", body)
+        self.assertIn("report_snapshot.attitude", body)
 
 
 if __name__ == "__main__":

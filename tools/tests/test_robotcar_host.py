@@ -14,6 +14,7 @@ from tools.robotcar_host import (
     FUNC_REQUEST_DATA,
     FUNC_SET_MOTOR_PID,
     FUNC_SET_YAW_PID,
+    FUNC_TEST_CLEAR_YAW,
     FUNC_VERSION,
     PTO_DEVICE_ID,
     PTO_HEAD,
@@ -21,6 +22,7 @@ from tools.robotcar_host import (
     FrameParser,
     ProtocolError,
     build_motion,
+    build_clear_yaw,
     build_oled_flag,
     build_pid,
     build_rgb,
@@ -107,6 +109,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
     def test_build_oled_flag_rejects_invalid_page(self):
         with self.assertRaises(ProtocolError):
             build_oled_flag(5)
+
+    def test_build_clear_yaw_packs_legacy_command(self):
+        frame = build_clear_yaw()
+
+        self.assertEqual(frame[3], FUNC_TEST_CLEAR_YAW)
+        self.assertEqual(frame[4:5], bytes([1]))
 
     def test_parser_handles_noise_and_fragmented_reply(self):
         reply = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_VERSION, 0x03, 0x05])
@@ -235,6 +243,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "attitude-state")
+
+    def test_clear_yaw_parser_registers_command_handler(self):
+        args = build_parser().parse_args(["clear-yaw"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "clear-yaw")
 
     def test_motion_trace_parser_registers_command_handler(self):
         args = build_parser().parse_args(
