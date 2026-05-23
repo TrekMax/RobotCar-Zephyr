@@ -154,6 +154,36 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_LED_STRIP=y", prj_conf)
         self.assertIn("CONFIG_WS2812_STRIP_SPI=y", prj_conf)
 
+    def test_oled_uses_i2c2_ssd1306_128x32(self):
+        chosen_body = re.search(r"chosen\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(chosen_body)
+        self.assertRegex(chosen_body.group("body"), r"zephyr,display\s*=\s*&oled;")
+
+        i2c2_body = self._overlay_node_body("i2c2")
+        self.assertIn("i2c2_scl_pb10", i2c2_body)
+        self.assertIn("i2c2_sda_pb11", i2c2_body)
+        self.assertIn('status = "okay";', i2c2_body)
+
+        match = re.search(r"oled:\s*ssd1306@3c\s*\{(?P<body>.*?)\n\t};", i2c2_body, re.S)
+        self.assertIsNotNone(match, "missing OLED SSD1306 node")
+        node_body = match.group("body")
+        self.assertIn('compatible = "solomon,ssd1306";', node_body)
+        self.assertIn("reg = <0x3c>;", node_body)
+        self.assertIn("width = <128>;", node_body)
+        self.assertIn("height = <32>;", node_body)
+        self.assertIn("multiplex-ratio = <31>;", node_body)
+        self.assertIn("segment-remap;", node_body)
+        self.assertIn("com-invdir;", node_body)
+        self.assertIn("com-sequential;", node_body)
+
+    def test_oled_display_driver_is_enabled(self):
+        prj_conf = PRJ_CONF.read_text(encoding="utf-8")
+
+        self.assertIn("CONFIG_I2C=y", prj_conf)
+        self.assertIn("CONFIG_DISPLAY=y", prj_conf)
+        self.assertIn("CONFIG_SSD1306=y", prj_conf)
+        self.assertIn("CONFIG_CHARACTER_FRAMEBUFFER=y", prj_conf)
+
 
 if __name__ == "__main__":
     unittest.main()

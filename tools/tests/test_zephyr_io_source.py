@@ -16,6 +16,8 @@ LED_SOURCE = ROOT / "src" / "robotcar_led.c"
 LED_HEADER = ROOT / "src" / "robotcar_led.h"
 RGB_STRIP_SOURCE = ROOT / "src" / "robotcar_rgb_strip.c"
 RGB_STRIP_HEADER = ROOT / "src" / "robotcar_rgb_strip.h"
+OLED_SOURCE = ROOT / "src" / "robotcar_oled.c"
+OLED_HEADER = ROOT / "src" / "robotcar_oled.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -148,6 +150,27 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_rgb_strip_init", source)
         self.assertIn("robotcar_rgb_strip_update(&state->rgb)", source)
         self.assertIn("robotcar_rgb_tick(&io_state.rgb)", source)
+
+    def test_oled_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(OLED_SOURCE.exists())
+        self.assertTrue(OLED_HEADER.exists())
+        self.assertIn("app/core/oled.c", cmake)
+        self.assertIn("src/robotcar_oled.c", cmake)
+
+    def test_oled_flag_and_tick_drive_display_adapter(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar/oled.h", source)
+        self.assertIn("robotcar_oled.h", source)
+        self.assertIn("oled_ready", source)
+        self.assertIn("robotcar_zephyr_oled_init", source)
+        self.assertIn("robotcar_oled_set_flag", source)
+        self.assertIn("robotcar_oled_tick_10ms", source)
+        self.assertIn("ROBOTCAR_OLED_EVENT_CLEAR", source)
+        self.assertIn("ROBOTCAR_OLED_EVENT_REFRESH", source)
+        self.assertIn("robotcar_zephyr_oled_show_page", source)
 
 
 if __name__ == "__main__":
