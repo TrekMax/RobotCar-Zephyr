@@ -27,3 +27,15 @@
 - `python3 -m unittest discover -s tools/tests -v`。
 - `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`。
 - 烧录后发送 `pwm-servo`、`pwm-servo-all` 和 `params`，确认固件继续响应。
+
+## 执行记录
+
+### 2026-05-23
+
+- 已完成 Zephyr 适配层和上位机命令接入，旧协议单路 ID 按 `1..4` 下发，固件内部映射为 `0..3` 通道。
+- `python3 -m unittest discover -s tools/tests -v`：83 个测试通过。
+- `west build -p always -b native_sim tests/command_service -d build/tests/command_service` 和 `west build -t run -d build/tests/command_service`：14 个命令服务测试通过。
+- `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`：Flash 68768 B / 250 KiB，RAM 8948 B / 48 KiB。
+- `st-info --probe` 识别 ST-LINK V2J43S28 和 STM32F1xx_HD；`st-flash --connect-under-reset --reset --format=ihex write build/robotcar/zephyr/zephyr.hex` 烧录并校验通过。
+- `/dev/ttyUSB0` 实测：`version` 返回 `V3.5`，`pwm-servo --index 1 --angle 90` 发送 `FF FC 05 03 01 5A 63`，`pwm-servo-all --j1 90 --j2 90 --j3 90 --j4 90` 发送 `FF FC 07 04 5A 5A 5A 5A 73`，`params` 正常返回默认参数。
+- 本次未接入实物 PWM 舵机，角度、抖动和负载下稳定性仍需用舵机或示波器确认。

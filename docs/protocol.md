@@ -86,6 +86,8 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - PID：`FF FC 0A func P_L P_H I_L I_H D_L D_H verify checksum`，`func` 为 `0x13` 或 `0x14`。P/I/D 为非负浮点值乘 1000 后的 16 位小端整数；`verify=0x5F` 时请求持久化，否则只修改运行时参数。
 - 运动：`FF FC 0A 12 flag Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H checksum`，`Vx/Vy/Vz` 为 16 位小端有符号目标速度，`flag bit7` 表示启用偏航修正。
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
+- 单路 PWM 舵机：`FF FC 05 03 id angle checksum`，`id` 为旧协议线上的 `1..4`，对应 J1..J4；固件内部映射为 `0..3`，`angle` 范围 `0..180`。
+- 四路 PWM 舵机：`FF FC 07 04 j1 j2 j3 j4 checksum`，每个角度范围 `0..180`，对应 J1..J4。
 - OLED 页面：`FF FC 04 70 flag checksum`，`flag=0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
 - 清零偏航：`FF FC 04 A2 01 checksum`，重置 Zephyr 姿态估算器和姿态快照，不重置 IMU raw 数据。
 - 重置 Flash 参数：`FF FC 04 A0 5F checksum`，删除 NVS 中保存的设置并恢复运行时默认值。

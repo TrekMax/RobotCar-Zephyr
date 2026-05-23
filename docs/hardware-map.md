@@ -60,7 +60,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 | 状态 LED | PC13 | 原固件高电平开启 |
 | 扩展 LED | PA12 | 系统使能状态 |
 | KEY1 | PD2 | 已接入，上拉、低电平按下；短按蜂鸣，长按停车 |
-| PWM 舵机 J1-J4 | PC3, PC2, PC1, PC0 | 原固件 TIM7 10 us 软件 PWM |
+| PWM 舵机 J1-J4 | PC3, PC2, PC1, PC0 | 已接入 Zephyr 软件 PWM，20 ms 周期、10 us tick；实物角度待验证 |
 
 ## 待确认点
 
@@ -70,6 +70,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 - 电池 ADC 已通过 `speed-state` 验证可返回真实电压，2026-05-23 实测 `8.0V`；仍需用万用表确认比例误差。
 - RGB 已使用 SPI3/PB5 接入 Zephyr WS2812 SPI 驱动；仍需目视或示波器确认颜色顺序、时序裕量和长时间稳定性。
 - OLED 已使用 I2C2/PB10/PB11 接入 Zephyr SSD1306 + CFB，串口命令可切换并读回页面 flag；显示内容仍需人工目视确认。
+- PWM 舵机 J1-J4 已使用 PC3/PC2/PC1/PC0 软件 PWM 接入，并通过上位机命令链路 smoke test；仍需实物舵机或示波器确认角度和抖动。
 - TIM1 互补输出 `CH2N/CH3N` 已使用 `STM32_PWM_COMPLEMENTARY` 表达，仍需示波器或低占空比实测确认实际输出极性。
 - ICM20948 已完成 SPI2 `WHO_AM_I`、复位、唤醒和 accel/gyro 原始寄存器读取；DMP 姿态融合和磁力计仍需单独接入并评估资源占用。
 - MPU9250 当前使用 GPIO bitbang I2C，迁移时需与 OLED 共享或复用 Zephyr I2C2，并确认上拉和总线速度。
