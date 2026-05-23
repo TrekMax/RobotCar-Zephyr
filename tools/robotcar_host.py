@@ -643,6 +643,24 @@ def _command_speed_state(args: argparse.Namespace) -> int:
     )
 
 
+def _command_imu_state(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(
+        args,
+        _request_frame(FUNC_REPORT_ICM_RAW, 0),
+        expected_functions={FUNC_REPORT_ICM_RAW},
+    )
+
+
+def _command_attitude_state(args: argparse.Namespace) -> int:
+    args.wait = True
+    return _send_and_optionally_wait(
+        args,
+        _request_frame(FUNC_REPORT_IMU_ATT, 0),
+        expected_functions={FUNC_REPORT_IMU_ATT},
+    )
+
+
 def _command_motion_trace(args: argparse.Namespace) -> int:
     if args.duration <= 0.0:
         raise SystemExit("--duration must be > 0")
@@ -750,6 +768,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     speed_state = sub.add_parser("speed-state")
     speed_state.set_defaults(func=_command_speed_state)
+
+    imu_state = sub.add_parser("imu-state")
+    imu_state.set_defaults(func=_command_imu_state)
+
+    attitude_state = sub.add_parser("attitude-state")
+    attitude_state.set_defaults(func=_command_attitude_state)
 
     trace = sub.add_parser("motion-trace")
     trace.add_argument("--vx", type=int, required=True)
