@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: InvenSense ICM20948 inertial measurement unit on SPI bus
+
+compatible: "invensense,icm20948"
+
+include: spi-device.yaml

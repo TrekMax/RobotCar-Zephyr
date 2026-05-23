@@ -5,6 +5,7 @@
 #include "robotcar/button.h"
 #include "robotcar/control_service.h"
 #include "robotcar/encoder.h"
+#include "robotcar/imu.h"
 #include "robotcar/motor_pwm.h"
 #include "robotcar/motion.h"
 #include "robotcar/motion_safety.h"
@@ -15,6 +16,7 @@
 #include "robotcar_beep.h"
 #include "robotcar_button.h"
 #include "robotcar_encoder.h"
+#include "robotcar_icm20948.h"
 #include "robotcar_led.h"
 #include "robotcar_motor_pwm.h"
 #include "robotcar_oled.h"
@@ -56,6 +58,7 @@ struct robotcar_zephyr_io_state {
 	bool led_gpio_ready;
 	bool rgb_strip_ready;
 	bool oled_ready;
+	bool imu_ready;
 	bool motion_active;
 	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
@@ -202,6 +205,22 @@ static bool update_encoder_report(struct robotcar_zephyr_io_state *state,
 	state->report_snapshot.speed.vy = speed_to_report_value(odometry.vy);
 	state->report_snapshot.speed.vz = speed_to_report_value(odometry.vz);
 	return true;
+}
+
+static void update_imu_snapshot(struct robotcar_zephyr_io_state *state)
+{
+	struct robotcar_report_imu_raw raw;
+
+	if (state == NULL) {
+		return;
+	}
+	if (!state->imu_ready) {
+		robotcar_imu_clear_snapshot(&state->report_snapshot);
+		return;
+	}
+	if (robotcar_icm20948_sample(&raw) == 0) {
+		robotcar_imu_update_icm20948_snapshot(&state->report_snapshot, &raw);
+	}
 }
 
 static void update_closed_loop_control(struct robotcar_zephyr_io_state *state)
@@ -444,6 +463,7 @@ static void reset_state(void *user)
 	struct robotcar_zephyr_io_state *state = user;
 
 	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+	robotcar_imu_clear_snapshot(&state->report_snapshot);
 	robotcar_encoder_state_init(&state->encoder);
 	for (size_t i = 0; i < 4u; i++) {
 		state->motor_pwm[i] = 0;
@@ -494,6 +514,29 @@ static void request_data(void *user, uint8_t request, uint8_t param,
 	case ROBOTCAR_FUNC_REPORT_ENCODER:
 		len = robotcar_report_pack_encoder(state->report_snapshot.encoder, packet,
 						   sizeof(packet));
+		break;
+	case ROBOTCAR_FUNC_REPORT_MPU_RAW:
+		if (state->report_snapshot.imu_type == ROBOTCAR_REPORT_IMU_MPU9250) {
+			len = robotcar_report_pack_imu_raw(
+				ROBOTCAR_FUNC_REPORT_MPU_RAW,
+				&state->report_snapshot.imu_raw, packet,
+				sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_REPORT_IMU_ATT:
+		if (state->report_snapshot.imu_type != ROBOTCAR_REPORT_IMU_NONE) {
+			len = robotcar_report_pack_attitude(
+				&state->report_snapshot.attitude, packet,
+				sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_REPORT_ICM_RAW:
+		if (state->report_snapshot.imu_type == ROBOTCAR_REPORT_IMU_ICM20948) {
+			len = robotcar_report_pack_imu_raw(
+				ROBOTCAR_FUNC_REPORT_ICM_RAW,
+				&state->report_snapshot.imu_raw, packet,
+				sizeof(packet));
+		}
 		break;
 	case ROBOTCAR_FUNC_MOTOR:
 		len = robotcar_report_pack_motor_pwm(state->motor_pwm, packet,
@@ -664,6 +707,10 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 			io_state.active_settings.car_type, ROBOTCAR_VERSION_MAJOR,
 			ROBOTCAR_VERSION_MINOR);
 	}
+	io_state.imu_ready = robotcar_icm20948_init() == 0;
+	if (!io_state.imu_ready) {
+		robotcar_imu_clear_snapshot(&io_state.report_snapshot);
+	}
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -719,6 +766,7 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 		configure_control_if_needed(&io_state, settings);
 		configure_battery_if_needed(&io_state, settings);
 		update_battery_report(&io_state);
+		update_imu_snapshot(&io_state);
 		if (update_encoder_report(&io_state, settings->car_type)) {
 			update_closed_loop_control(&io_state);
 			const uint8_t event = robotcar_motion_safety_tick(
