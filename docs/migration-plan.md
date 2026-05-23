@@ -85,3 +85,4 @@
 - 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出、OLED I2C 显示和 ICM20948 SPI raw 接入；IMU 姿态融合仍需后续实现。
 - 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 62196 B / 256 KiB，RAM 8188 B / 48 KiB。
 - 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。
+- 2026-05-23 已烧录 IMU raw 接入固件，串口验证 `imu-state` 返回 ICM20948 accel/gyro 原始数据，`attitude-state` 返回 0 姿态占位，符合当前阶段边界。
