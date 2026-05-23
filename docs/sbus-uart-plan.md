@@ -24,3 +24,15 @@
 - `python3 -m unittest discover -s tools/tests -v`。
 - `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`。
 - 烧录后用 USART1 验证 `version`、`params`、`motor-state` 正常；连接 SBUS 接收机后验证通道归中停车、推杆运动和 failsafe 停车。
+
+## 执行记录
+
+### 2026-05-23
+
+- 已将 USART2 配置为 PA2 TX、PA3 RX、`100000 8E2`，并在主循环中接入 SBUS 字节队列、25 字节帧解析和车型运动映射。
+- SBUS 帧转换后的运动命令封装为 `ROBOTCAR_FUNC_MOTION`，统一进入 `robotcar_command_service_handle_frame()`。
+- `python3 -m unittest discover -s tools/tests -v`：89 个测试通过。
+- `/home/trekmax/zephyrproject/.venv/bin/west build -b robotcar_stm32f103rc . -d build/robotcar`：Flash 73336 B / 250 KiB，RAM 9708 B / 48 KiB。
+- `st-info --probe` 识别 ST-LINK V2J43S28 和 STM32F1xx_HD；`st-flash --connect-under-reset --reset --format=ihex write build/robotcar/zephyr/zephyr.hex` 烧录并校验通过。
+- 串口回归通过：`version` 返回 `V3.5`，`params` 返回 Sunrise 参数，`motor-state` 返回 `[0, 0, 0, 0]`。
+- 当前未接入 SBUS 接收机，遥控通道、failsafe 和实际运动方向仍需车轮悬空后实测。
