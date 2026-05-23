@@ -17,8 +17,9 @@
 1. 扩展 `app/core/imu.c`，新增平台无关姿态估算状态、初始化和更新函数。
 2. 在 `tests/imu` 中覆盖水平姿态、roll/pitch 计算、yaw gyro 积分、空参数和时间步边界。
 3. 在 Zephyr IO 状态中持有姿态估算器，ICM20948 raw 采样成功后同步更新 `report_snapshot.attitude`。
-4. 更新协议和迁移文档，明确首版 yaw 漂移风险。
-5. 构建、烧录并使用 `attitude-state` 做实机 smoke；倾斜车体时 roll/pitch 应有明显变化。
+4. `FUNC_TEST_CLEAR_YAW` / 上位机 `clear-yaw` 重置姿态估算器和姿态快照，不重置 IMU 设备，也不影响 raw 数据。
+5. 更新协议和迁移文档，明确首版 yaw 漂移风险。
+6. 构建、烧录并使用 `attitude-state` 做实机 smoke；倾斜车体时 roll/pitch 应有明显变化。
 
 ## 风险
 
