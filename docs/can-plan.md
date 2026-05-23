@@ -23,3 +23,15 @@
 - `python3 -m unittest discover -s tools/tests -v`。
 - `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`。
 - 烧录后确认串口 `version`、`params` 仍正常；如现场有 CAN 节点，再发送 `FC 02 32 00 00 00 00 34` 验证蜂鸣器 50 ms 命令。
+
+## 执行记录
+
+### 2026-05-23
+
+- 已启用 CAN1 bxCAN：PB8 RX、PB9 TX、标准帧 ID `0x000F`、1 Mbps、sample point 约 77.8%。
+- 主循环通过 `can_add_rx_filter_msgq()` 接收 CAN 帧，解析后复用命令服务；CAN RX 蜂鸣开关打开时收到 CAN 帧触发 50 ms 蜂鸣。
+- `python3 -m unittest discover -s tools/tests -v`：87 个测试通过。
+- `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`：Flash 72304 B / 250 KiB，RAM 9516 B / 48 KiB。
+- `st-info --probe` 识别 ST-LINK V2J43S28 和 STM32F1xx_HD；`st-flash --connect-under-reset --reset --format=ihex write build/robotcar/zephyr/zephyr.hex` 烧录并校验通过。
+- 串口回归通过：`version` 返回 `V3.5`，`params` 返回默认 Sunrise 参数，`beep --ms 50` 可发送。
+- 当前主机无可见 SocketCAN 接口，CAN 总线实物收发待连接第二节点后验证。

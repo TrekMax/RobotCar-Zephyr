@@ -82,9 +82,10 @@
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度、电池保护模型和 Zephyr NVS 参数持久化，安全服务硬件接入待补。
 - 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、PWM 舵机软件 PWM、RGB SPI 输出、OLED I2C 显示、ICM20948 SPI raw 和轻量姿态估算接入；磁力计/DMP 仍需后续实现。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 68768 B / 250 KiB，RAM 8948 B / 48 KiB；片内 Flash 尾部 6 KiB 保留为 NVS 参数区。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 72304 B / 250 KiB，RAM 9516 B / 48 KiB；片内 Flash 尾部 6 KiB 保留为 NVS 参数区。
 - 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。
 - 2026-05-23 已烧录 IMU 姿态估算固件，串口验证 `imu-state` 返回 ICM20948 accel/gyro 原始数据，`attitude-state` 返回非零 roll/pitch/yaw；yaw 无磁力计校正会漂移。
 - 2026-05-23 已验证 `clear-yaw`，下发后 yaw 可清零并继续随 gyro 积分更新。
 - 2026-05-23 已验证 NVS 参数持久化：`pid motor --kp 1.234 --ki 0.034 --kd 0.123 --save` 后复位仍可读回；发送 `FUNC_RESET_FLASH` 后复位恢复默认 PID。
 - 2026-05-23 已接入 PWM 舵机软件 PWM：J1-J4 映射 PC3/PC2/PC1/PC0；烧录后 `version`、`pwm-servo --index 1 --angle 90`、`pwm-servo-all --j1 90 --j2 90 --j3 90 --j4 90`、`params` 均正常，实物角度和抖动仍需接舵机或示波器确认。
+- 2026-05-23 已接入 CAN1 控制帧接收：PB8/PB9、1 Mbps、标准帧 ID `0x000F`，烧录后串口 `version`、`params`、`beep --ms 50` 回归正常；当前无 SocketCAN/第二节点，实际 CAN 收发待验证。

@@ -15,7 +15,7 @@
 | 上位机协议 | USART1 | PA9 TX, PA10 RX | `&usart1` |
 | SBUS/蓝牙 | USART2 | PA2 TX, PA3 RX | `&usart2` |
 | 总线舵机 | USART3 remap | PC10 TX, PC11 RX | `&usart3` remap |
-| CAN | CAN1 remap1 | PB9 TX, PB8 RX | `&can1` |
+| CAN | CAN1 remap1 | PB9 TX, PB8 RX | 已接入 `&can1`，1 Mbps，标准帧 ID `0x000F` |
 | ICM20948 SPI | SPI2 | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | 已接入 `imu-spi` / `&spi2` GPIO CS |
 | OLED/MPU I2C | I2C2 或 GPIO bitbang | PB10 SCL, PB11 SDA | OLED 已接入 `&i2c2` / `zephyr,display` |
 | RGB SPI | SPI3 | PB5 MOSI | 已接入 `rgb-strip`，WS2812 SPI 编码 |
@@ -65,6 +65,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 ## 待确认点
 
 - `host-uart`、`sbus-uart`、`servo-uart` devicetree alias 已建立；当前代码已用 USART1 中断接收上位机协议，并使用 USART3 发送总线舵机包。
+- CAN1 已通过 Zephyr bxCAN 接入 PB8/PB9，并通过构建、烧录和串口回归；实际总线收发仍需连接第二 CAN 节点确认。
 - 电机 PWM 已通过 TIM1/TIM8 devicetree 接入；非零占空比仍需在车轮悬空条件下确认 PWM 极性和电机方向。
 - 编码器 QDEC 已启用到 devicetree；仍需通过 `encoder-state` 对比四路电机短脉冲，确认实际计数方向与旧固件一致。
 - 电池 ADC 已通过 `speed-state` 验证可返回真实电压，2026-05-23 实测 `8.0V`；仍需用万用表确认比例误差。
