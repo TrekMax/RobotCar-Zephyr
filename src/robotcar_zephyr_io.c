@@ -567,11 +567,22 @@ static void set_rgb_effect(void *user, uint8_t effect, uint8_t speed,
 	printk("rgb effect=%u speed=%u color=%u\n", effect, speed, color);
 }
 
-static void set_car_run(void *user, uint8_t state, uint16_t speed,
+static void set_car_run(void *user, uint8_t run_state, uint16_t speed,
 			bool yaw_adjust)
 {
-	ARG_UNUSED(user);
-	printk("car run state=%u speed=%u yaw=%d\n", state, speed,
+	struct robotcar_zephyr_io_state *state = user;
+	struct robotcar_motion_command command;
+
+	if ((state == NULL) ||
+	    (robotcar_motion_command_from_state(
+		     state->active_settings.car_type,
+		     (enum robotcar_motion_state)run_state, speed, &command) != 0)) {
+		printk("car run state=%u speed=%u unsupported\n", run_state, speed);
+		return;
+	}
+
+	set_motion(state, command, yaw_adjust);
+	printk("car run state=%u speed=%u yaw=%d\n", run_state, speed,
 	       yaw_adjust ? 1 : 0);
 }
 

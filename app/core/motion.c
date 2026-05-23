@@ -1,5 +1,6 @@
 #include "robotcar/motion.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stddef.h>
 
@@ -26,6 +27,35 @@ static bool is_mecanum(enum robotcar_car_type car_type)
 	       (car_type == ROBOTCAR_CAR_MECANUM_MAX) ||
 	       (car_type == ROBOTCAR_CAR_MECANUM_MINI) ||
 	       (car_type == ROBOTCAR_CAR_SUNRISE);
+}
+
+static bool is_supported_motion_type(enum robotcar_car_type car_type)
+{
+	return is_mecanum(car_type) || (car_type == ROBOTCAR_CAR_FOURWHEEL) ||
+	       (car_type == ROBOTCAR_CAR_ACKERMAN);
+}
+
+static int16_t clamp_i32_to_i16(int32_t value)
+{
+	if (value > INT16_MAX) {
+		return INT16_MAX;
+	}
+	if (value < INT16_MIN) {
+		return INT16_MIN;
+	}
+	return (int16_t)value;
+}
+
+static int16_t car_run_speed_to_motion(enum robotcar_car_type car_type,
+				       uint16_t speed)
+{
+	int16_t scaled = clamp_i32_to_i16((int32_t)speed * 10);
+
+	if ((car_type == ROBOTCAR_CAR_MECANUM_MAX) &&
+	    (scaled > (int16_t)ROBOTCAR_X3_PLUS_MAX_SPEED)) {
+		scaled = (int16_t)ROBOTCAR_X3_PLUS_MAX_SPEED;
+	}
+	return scaled;
 }
 
 static void clear_output(struct robotcar_motion_output *output)
@@ -173,6 +203,111 @@ int robotcar_motion_compute_wheel_speeds(enum robotcar_car_type car_type,
 		output->wheel[1] = clamp_float(left, ROBOTCAR_ACKERMAN_MAX_SPEED);
 		output->wheel[3] = clamp_float(right, ROBOTCAR_ACKERMAN_MAX_SPEED);
 		return 0;
+	}
+
+	return -1;
+}
+
+int robotcar_motion_command_from_state(enum robotcar_car_type car_type,
+				       enum robotcar_motion_state state,
+				       uint16_t speed,
+				       struct robotcar_motion_command *command)
+{
+	int16_t scaled;
+
+	if ((command == NULL) || !is_supported_motion_type(car_type) ||
+	    (state >= ROBOTCAR_MOTION_MAX_STATE)) {
+		return -1;
+	}
+
+	*command = (struct robotcar_motion_command){ 0 };
+	if ((state == ROBOTCAR_MOTION_STOP) ||
+	    (state == ROBOTCAR_MOTION_BRAKE)) {
+		return 0;
+	}
+
+	scaled = car_run_speed_to_motion(car_type, speed);
+	if (is_mecanum(car_type)) {
+		switch (state) {
+		case ROBOTCAR_MOTION_RUN:
+			command->vx = scaled;
+			return 0;
+		case ROBOTCAR_MOTION_BACK:
+			command->vx = -scaled;
+			return 0;
+		case ROBOTCAR_MOTION_LEFT:
+			command->vy = scaled;
+			return 0;
+		case ROBOTCAR_MOTION_RIGHT:
+			command->vy = -scaled;
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_LEFT:
+			command->vz = clamp_i32_to_i16((int32_t)scaled * 5);
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_RIGHT:
+			command->vz = clamp_i32_to_i16((int32_t)scaled * -5);
+			return 0;
+		default:
+			return -1;
+		}
+	}
+
+	if (car_type == ROBOTCAR_CAR_FOURWHEEL) {
+		switch (state) {
+		case ROBOTCAR_MOTION_RUN:
+			command->vx = scaled;
+			return 0;
+		case ROBOTCAR_MOTION_BACK:
+			command->vx = -scaled;
+			return 0;
+		case ROBOTCAR_MOTION_LEFT:
+			command->vx = scaled / 2;
+			command->vz = clamp_i32_to_i16((int32_t)scaled * 2);
+			return 0;
+		case ROBOTCAR_MOTION_RIGHT:
+			command->vx = scaled / 2;
+			command->vz = clamp_i32_to_i16((int32_t)scaled * -2);
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_LEFT:
+			command->vz = clamp_i32_to_i16((int32_t)scaled * 5);
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_RIGHT:
+			command->vz = clamp_i32_to_i16((int32_t)scaled * -5);
+			return 0;
+		default:
+			return -1;
+		}
+	}
+
+	if (car_type == ROBOTCAR_CAR_ACKERMAN) {
+		switch (state) {
+		case ROBOTCAR_MOTION_RUN:
+			command->vx = scaled;
+			command->vy = ROBOTCAR_ACKERMAN_KEEP_STEER;
+			return 0;
+		case ROBOTCAR_MOTION_BACK:
+			command->vx = -scaled;
+			command->vy = ROBOTCAR_ACKERMAN_KEEP_STEER;
+			return 0;
+		case ROBOTCAR_MOTION_LEFT:
+			command->vx = scaled;
+			command->vy = 25;
+			return 0;
+		case ROBOTCAR_MOTION_RIGHT:
+			command->vx = scaled;
+			command->vy = -25;
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_LEFT:
+			command->vx = scaled;
+			command->vy = 45;
+			return 0;
+		case ROBOTCAR_MOTION_SPIN_RIGHT:
+			command->vx = scaled;
+			command->vy = -45;
+			return 0;
+		default:
+			return -1;
+		}
 	}
 
 	return -1;

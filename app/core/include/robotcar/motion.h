@@ -41,6 +41,18 @@ enum robotcar_car_type {
 	ROBOTCAR_CAR_SUNRISE = 0x06,
 };
 
+enum robotcar_motion_state {
+	ROBOTCAR_MOTION_STOP = 0u,
+	ROBOTCAR_MOTION_RUN = 1u,
+	ROBOTCAR_MOTION_BACK = 2u,
+	ROBOTCAR_MOTION_LEFT = 3u,
+	ROBOTCAR_MOTION_RIGHT = 4u,
+	ROBOTCAR_MOTION_SPIN_LEFT = 5u,
+	ROBOTCAR_MOTION_SPIN_RIGHT = 6u,
+	ROBOTCAR_MOTION_BRAKE = 7u,
+	ROBOTCAR_MOTION_MAX_STATE = 8u,
+};
+
 struct robotcar_motion_command {
 	int16_t vx;
 	int16_t vy;
@@ -65,6 +77,10 @@ float robotcar_motion_encoder_pulses(enum robotcar_car_type car_type);
 int robotcar_motion_compute_wheel_speeds(enum robotcar_car_type car_type,
 					 struct robotcar_motion_command command,
 					 struct robotcar_motion_output *output);
+int robotcar_motion_command_from_state(enum robotcar_car_type car_type,
+				       enum robotcar_motion_state state,
+				       uint16_t speed,
+				       struct robotcar_motion_command *command);
 int robotcar_motion_estimate_odometry(enum robotcar_car_type car_type,
 				      const float wheel[ROBOTCAR_MOTION_MOTOR_COUNT],
 				      int16_t steering_angle,

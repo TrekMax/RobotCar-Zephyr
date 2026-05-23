@@ -29,6 +29,7 @@ FUNC_REPORT_ENCODER = 0x0D
 FUNC_REPORT_ICM_RAW = 0x0E
 FUNC_RESET_STATE = 0x0F
 FUNC_MOTOR = 0x10
+FUNC_CAR_RUN = 0x11
 FUNC_MOTION = 0x12
 FUNC_SET_MOTOR_PID = 0x13
 FUNC_SET_YAW_PID = 0x14
@@ -52,6 +53,17 @@ PARAM_REQUESTS = (
     FUNC_OLED_FLAG,
     FUNC_TEST_MODE,
 )
+
+CAR_RUN_STATES = {
+    "stop": 0,
+    "run": 1,
+    "back": 2,
+    "left": 3,
+    "right": 4,
+    "spin-left": 5,
+    "spin-right": 6,
+    "brake": 7,
+}
 
 
 class ProtocolError(ValueError):
@@ -159,6 +171,16 @@ def build_motion(vx: int, vy: int, vz: int, yaw_adjust: bool = False) -> bytes:
     for value in (vx, vy, vz):
         payload.extend(int(value).to_bytes(2, "little", signed=True))
     return pack_frame(FUNC_MOTION, bytes(payload))
+
+
+def build_car_run(state: str, speed: int, yaw_adjust: bool = False) -> bytes:
+    if state not in CAR_RUN_STATES:
+        raise ProtocolError(f"car run state must be one of {sorted(CAR_RUN_STATES)}")
+    if speed < 0 or speed > 0xFFFF:
+        raise ProtocolError("car run speed must be in [0, 65535]")
+    payload = bytearray([0x80 if yaw_adjust else 0x00, CAR_RUN_STATES[state]])
+    payload.extend(speed.to_bytes(2, "little"))
+    return pack_frame(FUNC_CAR_RUN, bytes(payload))
 
 
 def build_pid(
@@ -626,6 +648,12 @@ def _command_motion(args: argparse.Namespace) -> int:
     )
 
 
+def _command_car_run(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_car_run(args.state, args.speed, yaw_adjust=args.yaw_adjust)
+    )
+
+
 def _command_pid(args: argparse.Namespace) -> int:
     function = FUNC_SET_MOTOR_PID if args.target == "motor" else FUNC_SET_YAW_PID
     return _send_and_optionally_wait(
@@ -831,6 +859,12 @@ def build_parser() -> argparse.ArgumentParser:
     motion.add_argument("--vz", type=int, required=True)
     motion.add_argument("--yaw-adjust", action="store_true")
     motion.set_defaults(func=_command_motion)
+
+    car_run = sub.add_parser("car-run")
+    car_run.add_argument("state", choices=tuple(CAR_RUN_STATES))
+    car_run.add_argument("--speed", type=int, required=True)
+    car_run.add_argument("--yaw-adjust", action="store_true")
+    car_run.set_defaults(func=_command_car_run)
 
     pid = sub.add_parser("pid")
     pid.add_argument("target", choices=("motor", "yaw"))
