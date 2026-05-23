@@ -327,6 +327,42 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		return send_bus_packet(service, packet, (size_t)len);
 	}
 
+	case ROBOTCAR_FUNC_AKM_DEF_ANGLE:
+		if (frame->payload_len < 3u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (frame->payload[0] != 1u) {
+			return ROBOTCAR_COMMAND_OK;
+		}
+		if (frame->payload[1] > 180u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		service->settings.ackerman_default_angle = frame->payload[1];
+		if (service->io.set_ackerman_default_angle != NULL) {
+			service->io.set_ackerman_default_angle(service->io.user,
+							      frame->payload[1]);
+		}
+		save_if_requested(service, frame->payload[2]);
+		return ROBOTCAR_COMMAND_OK;
+
+	case ROBOTCAR_FUNC_AKM_STEER_ANGLE:
+		if (frame->payload_len < 2u) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
+		if (service->io.set_ackerman_steering == NULL) {
+			return ROBOTCAR_COMMAND_OK;
+		}
+		if (frame->payload[0] == 1u) {
+			service->io.set_ackerman_steering(service->io.user,
+							 (int8_t)frame->payload[1],
+							 false);
+		} else if (frame->payload[0] == 0x81u) {
+			service->io.set_ackerman_steering(service->io.user,
+							 (int8_t)frame->payload[1],
+							 true);
+		}
+		return ROBOTCAR_COMMAND_OK;
+
 	case ROBOTCAR_FUNC_REQUEST_DATA:
 		if (frame->payload_len < 2u) {
 			return ROBOTCAR_COMMAND_BAD_PAYLOAD;

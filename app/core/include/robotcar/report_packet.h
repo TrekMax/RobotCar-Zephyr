@@ -38,6 +38,8 @@ int robotcar_report_pack_attitude(const struct robotcar_report_attitude *attitud
 				  uint8_t *out, size_t out_size);
 int robotcar_report_pack_car_type(enum robotcar_car_type car_type, uint8_t *out,
 				  size_t out_size);
+int robotcar_report_pack_ackerman_default(uint8_t angle, uint8_t *out,
+					  size_t out_size);
 int robotcar_report_pack_pid(uint8_t function,
 			     const struct robotcar_pid_gains *gains, uint8_t *out,
 			     size_t out_size);

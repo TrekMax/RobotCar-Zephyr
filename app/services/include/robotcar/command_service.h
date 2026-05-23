@@ -42,6 +42,8 @@ struct robotcar_command_io {
 	void (*reset_flash)(void *user);
 	void (*set_test_mode)(void *user, uint8_t mode);
 	void (*clear_yaw)(void *user);
+	void (*set_ackerman_default_angle)(void *user, uint8_t angle);
+	void (*set_ackerman_steering)(void *user, int8_t angle, bool with_car);
 	int (*send_bus_servo)(void *user, const uint8_t *data, size_t len);
 	void (*save_settings)(void *user, const struct robotcar_settings *settings);
 };

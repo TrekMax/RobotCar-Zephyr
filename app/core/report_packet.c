@@ -123,6 +123,19 @@ int robotcar_report_pack_car_type(enum robotcar_car_type car_type, uint8_t *out,
 			  out_size);
 }
 
+int robotcar_report_pack_ackerman_default(uint8_t angle, uint8_t *out,
+					  size_t out_size)
+{
+	const uint8_t payload[2] = { 1u, angle };
+
+	if (angle > 180u) {
+		return -1;
+	}
+
+	return pack_reply(ROBOTCAR_FUNC_AKM_DEF_ANGLE, payload, sizeof(payload), out,
+			  out_size);
+}
+
 int robotcar_report_pack_pid(uint8_t function,
 			     const struct robotcar_pid_gains *gains, uint8_t *out,
 			     size_t out_size)

@@ -67,6 +67,7 @@ struct robotcar_zephyr_io_state {
 	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
+	int16_t ackerman_steering_angle;
 	struct robotcar_motion_command motion_command;
 	struct robotcar_settings active_settings;
 	struct robotcar_control_service control;
@@ -106,6 +107,8 @@ static bool control_settings_changed(
 {
 	return !state->control_initialized ||
 	       (state->active_settings.car_type != settings->car_type) ||
+	       (state->active_settings.ackerman_default_angle !=
+		settings->ackerman_default_angle) ||
 	       !motor_pid_gains_equal(state->active_settings.motor_pid,
 				      settings->motor_pid);
 }
@@ -124,6 +127,58 @@ static void configure_control_if_needed(struct robotcar_zephyr_io_state *state,
 	if (state->motion_active) {
 		(void)robotcar_control_service_set_motion(&state->control,
 							  state->motion_command);
+	}
+}
+
+static int16_t clamp_ackerman_steering(int16_t angle)
+{
+	if (angle > (int16_t)ROBOTCAR_ACKERMAN_ANGLE_LIMIT) {
+		return (int16_t)ROBOTCAR_ACKERMAN_ANGLE_LIMIT;
+	}
+	if (angle < -(int16_t)ROBOTCAR_ACKERMAN_ANGLE_LIMIT) {
+		return -(int16_t)ROBOTCAR_ACKERMAN_ANGLE_LIMIT;
+	}
+	return angle;
+}
+
+static void set_ackerman_servo_angle(struct robotcar_zephyr_io_state *state,
+				     int16_t steering_angle)
+{
+	int16_t angle;
+	uint8_t servo_angle;
+
+	if (state == NULL) {
+		return;
+	}
+
+	state->ackerman_steering_angle = clamp_ackerman_steering(steering_angle);
+	angle = (int16_t)state->active_settings.ackerman_default_angle +
+		state->ackerman_steering_angle;
+	if (angle < 0) {
+		angle = 0;
+	} else if (angle > 180) {
+		angle = 180;
+	}
+	servo_angle = (uint8_t)angle;
+	if (state->pwm_servo_ready) {
+		(void)robotcar_zephyr_pwm_servo_set_angle(0u, servo_angle);
+	}
+}
+
+static void update_ackerman_steering_from_motion(
+	struct robotcar_zephyr_io_state *state,
+	struct robotcar_motion_command command)
+{
+	struct robotcar_motion_output output;
+
+	if ((state == NULL) ||
+	    (state->active_settings.car_type != ROBOTCAR_CAR_ACKERMAN)) {
+		return;
+	}
+
+	if (robotcar_motion_compute_wheel_speeds(ROBOTCAR_CAR_ACKERMAN, command,
+						 &output) == 0) {
+		set_ackerman_servo_angle(state, output.steering_angle);
 	}
 }
 
@@ -201,7 +256,8 @@ static bool update_encoder_report(struct robotcar_zephyr_io_state *state,
 						    state->wheel_speed) != 0) {
 		return true;
 	}
-	if (robotcar_motion_estimate_odometry(car_type, state->wheel_speed, 0,
+	if (robotcar_motion_estimate_odometry(car_type, state->wheel_speed,
+					     state->ackerman_steering_angle,
 					     &odometry) != 0) {
 		return true;
 	}
@@ -455,6 +511,7 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 
 	ARG_UNUSED(yaw_adjust);
 	state->motion_command = command;
+	update_ackerman_steering_from_motion(state, command);
 	if (motion_command_is_zero(command)) {
 		(void)robotcar_control_service_set_motion(&state->control, command);
 		stop_motors(state);
@@ -468,6 +525,31 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 	}
 	printk("motion vx=%d vy=%d vz=%d yaw=%d\n", command.vx, command.vy,
 	       command.vz, yaw_adjust ? 1 : 0);
+}
+
+static void set_ackerman_default_angle(void *user, uint8_t angle)
+{
+	struct robotcar_zephyr_io_state *state = user;
+
+	state->active_settings.ackerman_default_angle = angle;
+	set_ackerman_servo_angle(state, 0);
+	printk("ackerman default angle=%u\n", angle);
+}
+
+static void set_ackerman_steering(void *user, int8_t angle, bool with_car)
+{
+	struct robotcar_zephyr_io_state *state = user;
+	const int16_t steering = clamp_ackerman_steering(angle);
+
+	set_ackerman_servo_angle(state, steering);
+	if (with_car && (state->active_settings.car_type == ROBOTCAR_CAR_ACKERMAN) &&
+	    state->motion_active) {
+		state->motion_command.vy = (int16_t)-steering;
+		state->motion_command.vz = 0;
+		(void)robotcar_control_service_set_motion(&state->control,
+							  state->motion_command);
+	}
+	printk("ackerman steering=%d with_car=%d\n", steering, with_car ? 1 : 0);
 }
 
 static void set_rgb_effect(void *user, uint8_t effect, uint8_t speed,
@@ -596,6 +678,13 @@ static void request_data(void *user, uint8_t request, uint8_t param,
 		if (settings != NULL) {
 			len = robotcar_report_pack_car_type(settings->car_type, packet,
 							   sizeof(packet));
+		}
+		break;
+	case ROBOTCAR_FUNC_AKM_DEF_ANGLE:
+		if (settings != NULL) {
+			len = robotcar_report_pack_ackerman_default(
+				(uint8_t)settings->ackerman_default_angle, packet,
+				sizeof(packet));
 		}
 		break;
 	case ROBOTCAR_FUNC_CAN_RX_BEEP:
@@ -758,6 +847,9 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io,
 	io_state.beep_gpio_ready = robotcar_zephyr_beep_init() == 0;
 	io_state.button_ready = robotcar_zephyr_button_init() == 0;
 	io_state.pwm_servo_ready = robotcar_zephyr_pwm_servo_init() == 0;
+	if (io_state.active_settings.car_type == ROBOTCAR_CAR_ACKERMAN) {
+		set_ackerman_servo_angle(&io_state, 0);
+	}
 	io_state.led_tick_divider = 0u;
 	io_state.led_gpio_ready = robotcar_zephyr_led_init() == 0;
 	update_led_outputs(&io_state);
@@ -793,6 +885,8 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io,
 		.reset_flash = reset_flash,
 		.set_test_mode = set_test_mode,
 		.clear_yaw = clear_yaw,
+		.set_ackerman_default_angle = set_ackerman_default_angle,
+		.set_ackerman_steering = set_ackerman_steering,
 		.send_bus_servo = send_bus_servo,
 		.save_settings = save_settings,
 	};

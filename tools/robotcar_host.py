@@ -33,6 +33,8 @@ FUNC_MOTION = 0x12
 FUNC_SET_MOTOR_PID = 0x13
 FUNC_SET_YAW_PID = 0x14
 FUNC_CAR_TYPE = 0x15
+FUNC_AKM_DEF_ANGLE = 0x30
+FUNC_AKM_STEER_ANGLE = 0x31
 FUNC_REQUEST_DATA = 0x50
 FUNC_VERSION = 0x51
 FUNC_CAN_RX_BEEP = 0x60
@@ -45,6 +47,7 @@ PARAM_REQUESTS = (
     FUNC_CAR_TYPE,
     FUNC_SET_MOTOR_PID,
     FUNC_SET_YAW_PID,
+    FUNC_AKM_DEF_ANGLE,
     FUNC_CAN_RX_BEEP,
     FUNC_OLED_FLAG,
     FUNC_TEST_MODE,
@@ -216,6 +219,22 @@ def build_pwm_servo_all(angles: list[int] | tuple[int, ...]) -> bytes:
     return pack_frame(FUNC_PWM_SERVO_ALL, bytes(_servo_angle(angle) for angle in angles))
 
 
+def build_ackerman_default(angle: int, save: bool = False) -> bytes:
+    return pack_frame(
+        FUNC_AKM_DEF_ANGLE,
+        bytes([1, _servo_angle(angle), SAVE_VERIFY if save else 0]),
+    )
+
+
+def build_ackerman_steer(angle: int, with_car: bool = False) -> bytes:
+    if angle < -45 or angle > 45:
+        raise ProtocolError("ackerman steering angle must be in [-45, 45]")
+    return pack_frame(
+        FUNC_AKM_STEER_ANGLE,
+        bytes([0x81 if with_car else 1, angle & 0xFF]),
+    )
+
+
 def build_clear_yaw() -> bytes:
     return pack_frame(FUNC_TEST_CLEAR_YAW, bytes([1]))
 
@@ -291,6 +310,10 @@ def decode_reply(frame: bytes) -> dict[str, object]:
         if len(payload) < 2:
             raise ProtocolError("car type payload too short")
         result.update({"name": "car_type", "car_type": payload[0]})
+    elif function == FUNC_AKM_DEF_ANGLE:
+        if len(payload) < 2:
+            raise ProtocolError("ackerman default payload too short")
+        result.update({"name": "ackerman_default", "id": payload[0], "angle": payload[1]})
     elif function in (FUNC_SET_MOTOR_PID, FUNC_SET_YAW_PID):
         if len(payload) < 6:
             raise ProtocolError("pid payload too short")
@@ -495,6 +518,8 @@ def _format_reply(reply: dict[str, object]) -> str:
         return f"attitude roll={reply['roll']:.4f} pitch={reply['pitch']:.4f} yaw={reply['yaw']:.4f}"
     if name == "car_type":
         return f"car_type value={reply['car_type']}"
+    if name == "ackerman_default":
+        return f"ackerman_default id={reply['id']} angle={reply['angle']}"
     if name in ("motor_pid", "yaw_pid"):
         return (
             f"{name} kp={reply['kp']:.3f} ki={reply['ki']:.3f} "
@@ -646,6 +671,18 @@ def _command_pwm_servo(args: argparse.Namespace) -> int:
 def _command_pwm_servo_all(args: argparse.Namespace) -> int:
     return _send_and_optionally_wait(
         args, build_pwm_servo_all([args.j1, args.j2, args.j3, args.j4])
+    )
+
+
+def _command_ackerman_default(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_ackerman_default(args.angle, save=args.save)
+    )
+
+
+def _command_ackerman_steer(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_ackerman_steer(args.angle, with_car=args.with_car)
     )
 
 
@@ -872,6 +909,16 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("j1", "j2", "j3", "j4"):
         pwm_servo_all.add_argument(f"--{name}", type=int, required=True)
     pwm_servo_all.set_defaults(func=_command_pwm_servo_all)
+
+    ackerman_default = sub.add_parser("ackerman-default")
+    ackerman_default.add_argument("--angle", type=int, required=True)
+    ackerman_default.add_argument("--save", action="store_true")
+    ackerman_default.set_defaults(func=_command_ackerman_default)
+
+    ackerman_steer = sub.add_parser("ackerman-steer")
+    ackerman_steer.add_argument("--angle", type=int, required=True)
+    ackerman_steer.add_argument("--with-car", action="store_true")
+    ackerman_steer.set_defaults(func=_command_ackerman_steer)
 
     request = sub.add_parser("request")
     request.add_argument("--func", dest="request_func", type=_parse_int, required=True)
