@@ -18,6 +18,7 @@ target_sources(app PRIVATE
 	src/robotcar_beep.c
 	src/robotcar_button.c
 	src/robotcar_led.c
+	src/robotcar_rgb_strip.c
 	app/core/protocol.c
 	app/core/report_packet.c
 	app/core/beep.c

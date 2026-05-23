@@ -16,6 +16,7 @@
 #include "robotcar_encoder.h"
 #include "robotcar_led.h"
 #include "robotcar_motor_pwm.h"
+#include "robotcar_rgb_strip.h"
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
@@ -51,6 +52,7 @@ struct robotcar_zephyr_io_state {
 	bool beep_gpio_ready;
 	bool button_ready;
 	bool led_gpio_ready;
+	bool rgb_strip_ready;
 	bool motion_active;
 	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
@@ -272,6 +274,15 @@ static void update_status_led_heartbeat(struct robotcar_zephyr_io_state *state)
 	}
 }
 
+static void update_rgb_output(struct robotcar_zephyr_io_state *state)
+{
+	if ((state == NULL) || !state->rgb_strip_ready) {
+		return;
+	}
+
+	(void)robotcar_rgb_strip_update(&state->rgb);
+}
+
 static void handle_button_event(struct robotcar_zephyr_io_state *state,
 				enum robotcar_button_event event)
 {
@@ -341,7 +352,9 @@ static void set_rgb(void *user, uint8_t index, uint8_t red, uint8_t green,
 {
 	struct robotcar_zephyr_io_state *state = user;
 
-	(void)robotcar_rgb_set_color(&state->rgb, index, red, green, blue);
+	if (robotcar_rgb_set_color(&state->rgb, index, red, green, blue) == 0) {
+		update_rgb_output(state);
+	}
 	printk("rgb index=%u r=%u g=%u b=%u\n", index, red, green, blue);
 }
 
@@ -372,7 +385,12 @@ static void set_rgb_effect(void *user, uint8_t effect, uint8_t speed,
 {
 	struct robotcar_zephyr_io_state *state = user;
 
-	(void)robotcar_rgb_set_effect(&state->rgb, effect, speed);
+	if (robotcar_rgb_set_effect(&state->rgb, effect, speed) == 0) {
+		if (effect == ROBOTCAR_RGB_NO_EFFECT) {
+			robotcar_rgb_clear(&state->rgb);
+			update_rgb_output(state);
+		}
+	}
 	(void)robotcar_rgb_set_breathing_color(&state->rgb, color);
 	printk("rgb effect=%u speed=%u color=%u\n", effect, speed, color);
 }
@@ -406,6 +424,7 @@ static void reset_state(void *user)
 	robotcar_rgb_clear(&state->rgb);
 	(void)robotcar_rgb_set_effect(&state->rgb, ROBOTCAR_RGB_NO_EFFECT,
 				      ROBOTCAR_RGB_DEFAULT_SPEED);
+	update_rgb_output(state);
 	printk("reset state\n");
 }
 
@@ -591,6 +610,8 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	io_state.led_tick_divider = 0u;
 	io_state.led_gpio_ready = robotcar_zephyr_led_init() == 0;
 	update_led_outputs(&io_state);
+	io_state.rgb_strip_ready = robotcar_rgb_strip_init() == 0;
+	update_rgb_output(&io_state);
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -634,7 +655,9 @@ bool robotcar_zephyr_io_auto_report_enabled(void)
 
 void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 {
-	(void)robotcar_rgb_tick(&io_state.rgb);
+	if (robotcar_rgb_tick(&io_state.rgb)) {
+		update_rgb_output(&io_state);
+	}
 	if (robotcar_beep_tick_10ms(&io_state.beep)) {
 		update_beep_output(&io_state);
 	}

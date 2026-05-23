@@ -7,6 +7,7 @@
 #include <st/f1/stm32f103r(c-d-e)tx-pinctrl.dtsi>
 #include <zephyr/dt-bindings/adc/adc.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/led/led.h>
 
 / {
 	model = "RobotCar STM32F103RC";
@@ -76,6 +77,7 @@
 		encoder-m4 = &qdec3;
 		battery-adc = &battery_adc;
 		beeper = &beeper;
+		rgb-strip = &rgb_strip;
 		watchdog0 = &iwdg;
 	};
 
@@ -263,9 +265,23 @@
 };
 
 &spi3 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	pinctrl-0 = <&spi3_mosi_master_pb5>;
 	pinctrl-names = "default";
-	status = "disabled";
+	status = "okay";
+
+	rgb_strip: ws2812@0 {
+		compatible = "worldsemi,ws2812-spi";
+		reg = <0>;
+		spi-max-frequency = <4500000>;
+		spi-one-frame = <0xf8>;
+		spi-zero-frame = <0x80>;
+		bits-per-symbol = <8>;
+		chain-length = <14>;
+		reset-delay = <80>;
+		color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+	};
 };
 
 &adc1 {
