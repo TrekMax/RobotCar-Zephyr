@@ -2,6 +2,17 @@
 
 #include "robotcar/imu.h"
 
+#define ROBOTCAR_ATT_HALF_PI_Z10000 15708
+#define ROBOTCAR_ATT_ONE_DEG_Z10000 175
+
+static void zassert_i16_near(int16_t actual, int16_t expected, int16_t tolerance)
+{
+	zassert_true((actual >= (expected - tolerance)) &&
+			     (actual <= (expected + tolerance)),
+		     "actual %d expected %d tolerance %d", actual, expected,
+		     tolerance);
+}
+
 ZTEST(imu, test_decode_icm20948_accel_and_gyro_registers)
 {
 	const uint8_t registers[ROBOTCAR_IMU_ICM20948_SAMPLE_SIZE] = {
@@ -39,6 +50,68 @@ ZTEST(imu, test_snapshot_is_marked_as_icm20948_when_raw_sample_is_available)
 	zassert_equal(snapshot.attitude.yaw_z10000, 0);
 }
 
+ZTEST(imu, test_attitude_estimator_reports_level_from_accel)
+{
+	struct robotcar_imu_attitude_estimator estimator;
+	const struct robotcar_report_imu_raw raw = {
+		.accel = { 0, 0, 16384 },
+		.gyro = { 0, 0, 0 },
+	};
+	struct robotcar_report_attitude attitude = { 0 };
+
+	robotcar_imu_attitude_init(&estimator);
+
+	zassert_equal(robotcar_imu_update_icm20948_attitude(&estimator, &raw, 10u,
+							   &attitude),
+		      0);
+	zassert_i16_near(attitude.roll_z10000, 0, 1);
+	zassert_i16_near(attitude.pitch_z10000, 0, 1);
+	zassert_i16_near(attitude.yaw_z10000, 0, 1);
+}
+
+ZTEST(imu, test_attitude_estimator_reports_roll_and_pitch_from_accel)
+{
+	struct robotcar_imu_attitude_estimator estimator;
+	struct robotcar_report_attitude attitude = { 0 };
+
+	robotcar_imu_attitude_init(&estimator);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(
+			      &estimator,
+			      &(const struct robotcar_report_imu_raw){
+				      .accel = { 0, 16384, 0 },
+			      },
+			      10u, &attitude),
+		      0);
+	zassert_i16_near(attitude.roll_z10000, ROBOTCAR_ATT_HALF_PI_Z10000, 4);
+
+	robotcar_imu_attitude_init(&estimator);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(
+			      &estimator,
+			      &(const struct robotcar_report_imu_raw){
+				      .accel = { -16384, 0, 0 },
+			      },
+			      10u, &attitude),
+		      0);
+	zassert_i16_near(attitude.pitch_z10000, ROBOTCAR_ATT_HALF_PI_Z10000, 4);
+}
+
+ZTEST(imu, test_attitude_estimator_integrates_yaw_gyro)
+{
+	struct robotcar_imu_attitude_estimator estimator;
+	const struct robotcar_report_imu_raw raw = {
+		.accel = { 0, 0, 16384 },
+		.gyro = { 0, 0, 131 },
+	};
+	struct robotcar_report_attitude attitude = { 0 };
+
+	robotcar_imu_attitude_init(&estimator);
+
+	zassert_equal(robotcar_imu_update_icm20948_attitude(&estimator, &raw, 1000u,
+							   &attitude),
+		      0);
+	zassert_i16_near(attitude.yaw_z10000, ROBOTCAR_ATT_ONE_DEG_Z10000, 2);
+}
+
 ZTEST(imu, test_snapshot_can_be_cleared_to_no_imu)
 {
 	struct robotcar_report_snapshot snapshot = {
@@ -59,6 +132,21 @@ ZTEST(imu, test_null_arguments_are_rejected)
 
 	zassert_equal(robotcar_imu_decode_icm20948_sample(NULL, &raw), -1);
 	zassert_equal(robotcar_imu_decode_icm20948_sample(sample, NULL), -1);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(NULL, &raw, 10u,
+							   &(struct robotcar_report_attitude){ 0 }),
+		      -1);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(
+			      &(struct robotcar_imu_attitude_estimator){ 0 }, NULL,
+			      10u, &(struct robotcar_report_attitude){ 0 }),
+		      -1);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(
+			      &(struct robotcar_imu_attitude_estimator){ 0 }, &raw, 0u,
+			      &(struct robotcar_report_attitude){ 0 }),
+		      -1);
+	zassert_equal(robotcar_imu_update_icm20948_attitude(
+			      &(struct robotcar_imu_attitude_estimator){ 0 }, &raw,
+			      10u, NULL),
+		      -1);
 	robotcar_imu_update_icm20948_snapshot(NULL, &raw);
 	robotcar_imu_update_icm20948_snapshot(&(struct robotcar_report_snapshot){ 0 },
 					      NULL);
