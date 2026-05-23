@@ -86,3 +86,4 @@
 - 已接入电池 ADC：PC4 / ADC1 IN14 通过 Zephyr ADC 读取 4 次平均，按旧固件 `raw * 3.30 / 4096 * 4.03` 换算为 `voltage_z10`，并在 10 ms tick 中更新 `speed-state`。
 - 已烧录 ADC 版本并实测：`speed-state` 返回 `speed vx=0 vy=0 vz=0 voltage=8.0V`，`params` 返回 `car_type value=6` 和默认 PID `1.000/0.020/0.100`，`motor-state` 返回 `[0, 0, 0, 0]`。
 - 已接入蜂鸣器 PC5 GPIO：`beep --ms 100`、`beep --ms 1`、`beep --ms 0` 均已通过上位机发送；发送后 `speed-state` 仍返回 `voltage=8.0V`。声音响动需现场确认。
+- 已接入 KEY1 PD2 轮询：设备树改为 `GPIO_ACTIVE_LOW | GPIO_PULL_UP`，短按触发 50 ms 蜂鸣，长按 10 秒停车并响 1 s；烧录后 `speed-state` 和 `motor-state` 正常，按键动作待现场按键验证。
