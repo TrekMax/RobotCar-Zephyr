@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 from dataclasses import dataclass
@@ -151,6 +152,22 @@ def build_motion(vx: int, vy: int, vz: int, yaw_adjust: bool = False) -> bytes:
     return pack_frame(FUNC_MOTION, bytes(payload))
 
 
+def build_pid(
+    function: int,
+    kp: float,
+    ki: float,
+    kd: float,
+    save: bool = False,
+) -> bytes:
+    if function not in (FUNC_SET_MOTOR_PID, FUNC_SET_YAW_PID):
+        raise ProtocolError("pid function must be motor or yaw pid")
+    payload = bytearray()
+    for gain in (kp, ki, kd):
+        payload.extend(_encode_pid_gain(gain).to_bytes(2, "little"))
+    payload.append(SAVE_VERIFY if save else 0)
+    return pack_frame(function, bytes(payload))
+
+
 def decode_reply(frame: bytes) -> dict[str, object]:
     _validate_frame(frame, expected_device_id=PTO_REPLY_ID)
     function = frame[3]
@@ -288,6 +305,12 @@ def _int8(value: int) -> int:
     if value < -100 or value > 100:
         raise ProtocolError("motor percent must be in [-100, 100]")
     return value & 0xFF
+
+
+def _encode_pid_gain(value: float) -> int:
+    if not math.isfinite(value) or value < 0.0 or value > 10.0:
+        raise ProtocolError("pid gain must be in [0, 10]")
+    return int(value * 1000.0 + 0.5)
 
 
 def _parse_int(text: str) -> int:
@@ -501,6 +524,13 @@ def _command_motion(args: argparse.Namespace) -> int:
     )
 
 
+def _command_pid(args: argparse.Namespace) -> int:
+    function = FUNC_SET_MOTOR_PID if args.target == "motor" else FUNC_SET_YAW_PID
+    return _send_and_optionally_wait(
+        args, build_pid(function, args.kp, args.ki, args.kd, save=args.save)
+    )
+
+
 def _command_motor(args: argparse.Namespace) -> int:
     payload = bytes([_int8(args.m1), _int8(args.m2), _int8(args.m3), _int8(args.m4)])
     return _send_and_optionally_wait(args, pack_frame(FUNC_MOTOR, payload))
@@ -561,39 +591,47 @@ def _command_motion_trace(args: argparse.Namespace) -> int:
     deadline = start + args.duration
     next_sample = start
     status = 0
+    output = open(args.output, "w", encoding="utf-8", newline="") if args.output else None
 
-    print(
+    header = (
         "t_s,target_vx,target_vy,target_vz,vx,vy,vz,"
-        "m1,m2,m3,m4,e1,e2,e3,e4",
-        flush=True,
+        "m1,m2,m3,m4,e1,e2,e3,e4"
     )
-    with _open_serial(args.port, args.baudrate, args.timeout) as ser:
-        try:
-            while time.monotonic() < deadline:
-                ser.write(build_motion(args.vx, args.vy, args.vz, args.yaw_adjust))
-                ser.flush()
-                speed = _request_reply(
-                    args, ser, FUNC_AUTO_REPORT, {FUNC_REPORT_SPEED}
-                )
-                motor = _request_reply(args, ser, FUNC_MOTOR, {FUNC_MOTOR})
-                encoder = _request_reply(
-                    args, ser, FUNC_REPORT_ENCODER, {FUNC_REPORT_ENCODER}
-                )
-                if (speed is None) or (motor is None) or (encoder is None):
-                    status = 2
-                print(
-                    format_trace_row(
+    try:
+        print(header, flush=True)
+        if output:
+            output.write(header + "\n")
+        with _open_serial(args.port, args.baudrate, args.timeout) as ser:
+            try:
+                while time.monotonic() < deadline:
+                    ser.write(build_motion(args.vx, args.vy, args.vz, args.yaw_adjust))
+                    ser.flush()
+                    speed = _request_reply(
+                        args, ser, FUNC_AUTO_REPORT, {FUNC_REPORT_SPEED}
+                    )
+                    motor = _request_reply(args, ser, FUNC_MOTOR, {FUNC_MOTOR})
+                    encoder = _request_reply(
+                        args, ser, FUNC_REPORT_ENCODER, {FUNC_REPORT_ENCODER}
+                    )
+                    if (speed is None) or (motor is None) or (encoder is None):
+                        status = 2
+                    row = format_trace_row(
                         time.monotonic() - start, target, speed, motor, encoder
-                    ),
-                    flush=True,
-                )
-                next_sample += args.interval
-                delay = next_sample - time.monotonic()
-                if delay > 0.0:
-                    time.sleep(delay)
-        finally:
-            ser.write(pack_frame(FUNC_RESET_STATE, bytes([SAVE_VERIFY])))
-            ser.flush()
+                    )
+                    print(row, flush=True)
+                    if output:
+                        output.write(row + "\n")
+                        output.flush()
+                    next_sample += args.interval
+                    delay = next_sample - time.monotonic()
+                    if delay > 0.0:
+                        time.sleep(delay)
+            finally:
+                ser.write(pack_frame(FUNC_RESET_STATE, bytes([SAVE_VERIFY])))
+                ser.flush()
+    finally:
+        if output:
+            output.close()
     return status
 
 
@@ -628,6 +666,14 @@ def build_parser() -> argparse.ArgumentParser:
     motion.add_argument("--yaw-adjust", action="store_true")
     motion.set_defaults(func=_command_motion)
 
+    pid = sub.add_parser("pid")
+    pid.add_argument("target", choices=("motor", "yaw"))
+    pid.add_argument("--kp", type=float, required=True)
+    pid.add_argument("--ki", type=float, required=True)
+    pid.add_argument("--kd", type=float, required=True)
+    pid.add_argument("--save", action="store_true")
+    pid.set_defaults(func=_command_pid)
+
     motor = sub.add_parser("motor")
     for name in ("m1", "m2", "m3", "m4"):
         motor.add_argument(f"--{name}", type=int, required=True)
@@ -649,6 +695,7 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--duration", type=float, default=2.0)
     trace.add_argument("--interval", type=float, default=0.1)
     trace.add_argument("--yaw-adjust", action="store_true")
+    trace.add_argument("--output")
     trace.set_defaults(func=_command_motion_trace)
 
     stop = sub.add_parser("stop")
