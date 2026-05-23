@@ -8,6 +8,8 @@ from tools.robotcar_host import (
     FUNC_RGB,
     FUNC_RGB_EFFECT,
     FUNC_REPORT_ENCODER,
+    FUNC_REPORT_ICM_RAW,
+    FUNC_REPORT_IMU_ATT,
     FUNC_REPORT_SPEED,
     FUNC_REQUEST_DATA,
     FUNC_SET_MOTOR_PID,
@@ -221,6 +223,18 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "speed-state")
+
+    def test_imu_state_parser_requests_icm_raw_function(self):
+        args = build_parser().parse_args(["imu-state"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "imu-state")
+
+    def test_attitude_state_parser_requests_attitude_function(self):
+        args = build_parser().parse_args(["attitude-state"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "attitude-state")
 
     def test_motion_trace_parser_registers_command_handler(self):
         args = build_parser().parse_args(
