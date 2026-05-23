@@ -55,7 +55,7 @@
 2. CAN1 bxCAN 适配。
 3. 电机 PWM 和编码器 QDEC。
 4. ADC 电池、电蜂鸣器、LED、按键。
-5. OLED I2C 和 RGB SPI。
+5. RGB SPI 和 OLED I2C。
 6. ICM20948/MPU9250。
 
 阶段出口：各外设可独立 smoke test。
@@ -82,5 +82,6 @@
 
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度和电池保护模型，Flash/NVS 和安全服务硬件接入待补。
-- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键和 RGB SPI 输出；OLED、IMU 仍需逐项硬件验证。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 38040 B / 256 KiB，RAM 6784 B / 48 KiB。
+- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出和 OLED I2C 显示接入；IMU 仍需逐项硬件验证。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 61160 B / 256 KiB，RAM 8172 B / 48 KiB。
+- 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。

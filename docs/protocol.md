@@ -86,6 +86,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - PID：`FF FC 0A func P_L P_H I_L I_H D_L D_H verify checksum`，`func` 为 `0x13` 或 `0x14`。P/I/D 为非负浮点值乘 1000 后的 16 位小端整数；`verify=0x5F` 时请求持久化，否则只修改运行时参数。
 - 运动：`FF FC 0A 12 flag Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H checksum`，`Vx/Vy/Vz` 为 16 位小端有符号目标速度，`flag bit7` 表示启用偏航修正。
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
+- OLED 页面：`FF FC 04 70 flag checksum`，`flag=0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
 
 ## 请求数据
 
