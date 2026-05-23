@@ -104,6 +104,25 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIsNotNone(match, "missing beeper GPIO node")
         self.assertIn("gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;", match.group("body"))
 
+    def test_pwm_servo_outputs_use_pc3_to_pc0(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+
+        expected = {
+            "pwm-servo1": ("pwm_servo1", 3),
+            "pwm-servo2": ("pwm_servo2", 2),
+            "pwm-servo3": ("pwm_servo3", 1),
+            "pwm-servo4": ("pwm_servo4", 0),
+        }
+        for alias, (label, pin) in expected.items():
+            self.assertRegex(aliases_body.group("body"), rf"{alias}\s*=\s*&{label};")
+            match = re.search(rf"{label}:\s*pwm-servo[1-4]\s*\{{(?P<body>.*?)\n\t\t}};", self.text, re.S)
+            self.assertIsNotNone(match, f"missing {label} node")
+            self.assertIn(
+                f"gpios = <&gpioc {pin} GPIO_ACTIVE_HIGH>;",
+                match.group("body"),
+            )
+
     def test_status_leds_use_legacy_active_high_gpios(self):
         aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
         self.assertIsNotNone(aliases_body)

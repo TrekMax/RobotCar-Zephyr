@@ -5,6 +5,8 @@ from tools.robotcar_host import (
     FUNC_MOTOR,
     FUNC_MOTION,
     FUNC_OLED_FLAG,
+    FUNC_PWM_SERVO,
+    FUNC_PWM_SERVO_ALL,
     FUNC_RGB,
     FUNC_RGB_EFFECT,
     FUNC_REPORT_ENCODER,
@@ -26,6 +28,8 @@ from tools.robotcar_host import (
     build_clear_yaw,
     build_oled_flag,
     build_pid,
+    build_pwm_servo,
+    build_pwm_servo_all,
     build_reset_flash,
     build_rgb,
     build_rgb_effect,
@@ -111,6 +115,26 @@ class RobotCarHostProtocolTest(unittest.TestCase):
     def test_build_oled_flag_rejects_invalid_page(self):
         with self.assertRaises(ProtocolError):
             build_oled_flag(5)
+
+    def test_build_pwm_servo_packs_channel_and_angle(self):
+        frame = build_pwm_servo(2, 45)
+
+        self.assertEqual(frame[3], FUNC_PWM_SERVO)
+        self.assertEqual(frame[4:6], bytes([2, 45]))
+
+    def test_build_pwm_servo_all_packs_four_angles(self):
+        frame = build_pwm_servo_all([0, 45, 90, 180])
+
+        self.assertEqual(frame[3], FUNC_PWM_SERVO_ALL)
+        self.assertEqual(frame[4:8], bytes([0, 45, 90, 180]))
+
+    def test_build_pwm_servo_rejects_invalid_values(self):
+        with self.assertRaises(ProtocolError):
+            build_pwm_servo(4, 90)
+        with self.assertRaises(ProtocolError):
+            build_pwm_servo(0, 181)
+        with self.assertRaises(ProtocolError):
+            build_pwm_servo_all([0, 90, 180])
 
     def test_build_clear_yaw_packs_legacy_command(self):
         frame = build_clear_yaw()
@@ -310,6 +334,19 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "oled")
         self.assertEqual(args.flag, 2)
+
+    def test_pwm_servo_parsers_register_command_handlers(self):
+        one = build_parser().parse_args(["pwm-servo", "--index", "1", "--angle", "90"])
+        all_channels = build_parser().parse_args(
+            ["pwm-servo-all", "--j1", "0", "--j2", "45", "--j3", "90", "--j4", "180"]
+        )
+
+        self.assertTrue(callable(one.func))
+        self.assertEqual(one.command, "pwm-servo")
+        self.assertEqual(one.index, 1)
+        self.assertTrue(callable(all_channels.func))
+        self.assertEqual(all_channels.command, "pwm-servo-all")
+        self.assertEqual(all_channels.j4, 180)
 
     def test_pid_parser_registers_command_handler(self):
         args = build_parser().parse_args(

@@ -23,6 +23,8 @@ ICM20948_SOURCE = ROOT / "src" / "robotcar_icm20948.c"
 ICM20948_HEADER = ROOT / "src" / "robotcar_icm20948.h"
 SETTINGS_STORAGE_SOURCE = ROOT / "src" / "robotcar_settings_storage.c"
 SETTINGS_STORAGE_HEADER = ROOT / "src" / "robotcar_settings_storage.h"
+PWM_SERVO_SOURCE = ROOT / "src" / "robotcar_pwm_servo.c"
+PWM_SERVO_HEADER = ROOT / "src" / "robotcar_pwm_servo.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -77,6 +79,32 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("io_state.auto_report = io_state.active_settings.auto_report", source)
         self.assertIn("robotcar_zephyr_settings_save(settings)", source)
         self.assertIn("robotcar_zephyr_settings_reset()", source)
+
+    def test_pwm_servo_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(PWM_SERVO_SOURCE.exists())
+        self.assertTrue(PWM_SERVO_HEADER.exists())
+        source = PWM_SERVO_SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("app/core/pwm_servo.c", cmake)
+        self.assertIn("src/robotcar_pwm_servo.c", cmake)
+        self.assertIn("GPIO_DT_SPEC_GET_OR", source)
+        self.assertIn("ROBOTCAR_PWM_SERVO_PERIOD_TICKS", source)
+        self.assertIn("k_busy_wait", source)
+        self.assertIn("robotcar_pwm_servo_set_angle", source)
+        self.assertIn("robotcar_pwm_servo_set_all", source)
+
+    def test_io_wires_pwm_servo_callbacks_to_adapter(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn('"robotcar_pwm_servo.h"', source)
+        self.assertIn("pwm_servo_ready", source)
+        self.assertIn("robotcar_zephyr_pwm_servo_init() == 0", source)
+        self.assertIn("robotcar_zephyr_pwm_servo_set_angle(index, angle)", source)
+        self.assertIn("robotcar_zephyr_pwm_servo_set_all(angles)", source)
+        self.assertIn(".set_pwm_servo = set_pwm_servo", source)
+        self.assertIn(".set_pwm_servo_all = set_pwm_servo_all", source)
 
     def test_tick_updates_encoder_and_speed_reports(self):
         source = SOURCE.read_text(encoding="utf-8")
