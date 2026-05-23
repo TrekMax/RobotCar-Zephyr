@@ -31,3 +31,11 @@
 - `tools/tests/test_zephyr_io_source.py` 覆盖 Zephyr IO 不再仅打印 `CAR_RUN`，而是调用平台无关映射并复用 `set_motion`。
 - 运行 `python3 -m unittest discover -s tools/tests -v`、`west build -p always -b native_sim tests/motion -d build/tests/motion`、`west build -t run -d build/tests/motion`。
 - 目标板构建、烧录后先做 `version`、`car-run stop`、`motor-state` 回归；非零运动只在车轮悬空时低速短时验证。
+
+## 执行记录
+
+- 2026-05-23：已按 TDD 提交失败测试，覆盖核心映射、主机命令和 Zephyr IO 接入。
+- 2026-05-23：已实现 `robotcar_motion_command_from_state()`，并将 Zephyr `set_car_run` 接入现有 `set_motion` 闭环控制路径。
+- 2026-05-23：已为 `tools/robotcar_host.py` 增加 `car-run` 命令，支持 `stop/run/back/left/right/spin-left/spin-right/brake` 和 `--yaw-adjust`。
+- 2026-05-23：Python 测试 97 项通过，`native_sim` motion 测试 10 项通过。
+- 2026-05-23：STM32F103RC 构建通过，资源占用 Flash 74048 B / 250 KiB，RAM 9716 B / 48 KiB；烧录后 USART1 `version`、`params`、`car-run stop`、`motor-state`、低速 `car-run run --speed 20` 和 `stop` 回归通过。

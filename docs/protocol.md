@@ -85,6 +85,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 ## 参数下发
 
 - PID：`FF FC 0A func P_L P_H I_L I_H D_L D_H verify checksum`，`func` 为 `0x13` 或 `0x14`。P/I/D 为非负浮点值乘 1000 后的 16 位小端整数；`verify=0x5F` 时请求持久化，否则只修改运行时参数。
+- 旧运动状态：`FF FC 07 11 flag state speed_L speed_H checksum`，`speed` 为 16 位小端无符号值，固件内部按旧规则乘以 10；`flag bit7` 表示偏航校正请求。`state`：`0` stop，`1` run，`2` back，`3` left，`4` right，`5` spin-left，`6` spin-right，`7` brake。
 - 运动：`FF FC 0A 12 flag Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H checksum`，`Vx/Vy/Vz` 为 16 位小端有符号目标速度，`flag bit7` 表示启用偏航修正。
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
 - 单路 PWM 舵机：`FF FC 05 03 id angle checksum`，`id` 为旧协议线上的 `1..4`，对应 J1..J4；固件内部映射为 `0..3`，`angle` 范围 `0..180`。
