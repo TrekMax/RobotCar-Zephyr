@@ -2,7 +2,7 @@
 
 本项目用于将现有 ROS-Driver-Board / Rosmaster STM32F103RC 固件重写为 Zephyr 应用。
 
-当前已完成 Zephyr 工程骨架、协议/自动上报/PID/运动学/SBUS/总线舵机/PWM 舵机/电池保护/RGB/OLED/IMU 状态转换/配置模型等平台无关核心，以及主要上位机命令分发、闭环控制服务和 USART1/USART3/SPI2 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
+当前已完成 Zephyr 工程骨架、协议/自动上报/PID/运动学/SBUS/总线舵机/PWM 舵机/电池保护/RGB/OLED/IMU 状态转换/配置模型等平台无关核心，以及主要上位机命令分发、NVS 参数持久化、闭环控制服务和 USART1/USART3/SPI2 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
 
 ## 目标
 
@@ -29,6 +29,7 @@ west build -b robotcar_stm32f103rc . -d build/robotcar
 ```
 
 固件输出位于 `build/robotcar/zephyr/`，包括 `zephyr.elf`、`zephyr.hex` 和 `zephyr.bin`。
+板级 DTS 将片内 Flash 尾部 6 KiB 保留为 NVS 参数区，应用镜像链接到前 250 KiB。
 
 ## 测试
 
@@ -66,7 +67,7 @@ python3 tools/robotcar_host.py stop
 
 USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具会独占打开串口并解析协议包；不要并行运行 `picocom`、`monitor` 或其他串口程序。
 非零 `motor` 输出会直接驱动 TIM1/TIM8 PWM，必须在车轮悬空、方向确认和急停可用的条件下测试。
-`pid motor|yaw` 默认只修改运行时参数，确认稳定后再加 `--save` 写入固件保存校验。
+`pid motor|yaw` 默认只修改运行时参数，确认稳定后再加 `--save` 写入 NVS；保存后的参数会在复位后自动加载。
 `speed-state` 会返回当前速度快照和电池电压，电压来自 PC4 / ADC1 IN14，单位显示为 V。
 `imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 使用轻量互补估算器返回 roll/pitch/yaw，yaw 无磁力计校正会漂移。
 `oled --flag` 页面定义：`0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。

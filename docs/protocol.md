@@ -88,6 +88,8 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
 - OLED 页面：`FF FC 04 70 flag checksum`，`flag=0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
 - 清零偏航：`FF FC 04 A2 01 checksum`，重置 Zephyr 姿态估算器和姿态快照，不重置 IMU raw 数据。
+- 重置 Flash 参数：`FF FC 04 A0 5F checksum`，删除 NVS 中保存的设置并恢复运行时默认值。
+- 持久化范围：当前 Zephyr 固件将 `struct robotcar_settings` 写入尾部 NVS 分区，启动时先读取并 sanitize；读不到或校验失败时回退默认参数。
 
 ## 请求数据
 

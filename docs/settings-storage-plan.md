@@ -33,3 +33,10 @@
 | Flash 写入影响 10 ms 控制周期 | P1 | 仅在显式 `0x5F` 保存命令中写入，不在周期任务中写入 |
 | 旧版本或损坏数据导致异常配置 | P1 | 读取后统一 sanitize，读失败时降级默认参数 |
 | 写入次数过多磨损 Flash | P2 | 上位机默认不保存，需用户显式加 `--save` |
+
+## 验证记录
+
+- 2026-05-23：`python3 -m unittest discover -s tools/tests -v` 通过 74 项工具测试。
+- 2026-05-23：`west build -p always -b robotcar_stm32f103rc . -d build/robotcar` 通过，资源占用 Flash 67936 B / 250 KiB、RAM 8292 B / 48 KiB。
+- 2026-05-23：`st-info --probe` 识别 ST-LINK V2J43S28、F1xx_HD；`st-flash --connect-under-reset --reset --format=ihex write build/robotcar/zephyr/zephyr.hex` 烧录并校验通过。
+- 2026-05-23：串口保存 `motor_pid kp=1.234 ki=0.034 kd=0.123` 后软件复位仍读回该值；发送 `FUNC_RESET_FLASH` 后复位恢复默认 `motor_pid kp=1.000 ki=0.020 kd=0.100`。
