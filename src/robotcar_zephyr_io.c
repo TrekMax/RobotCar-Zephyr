@@ -45,6 +45,7 @@ static const struct device *const servo_uart;
 #define ROBOTCAR_VERSION_MAJOR 3u
 #define ROBOTCAR_VERSION_MINOR 5u
 #define ROBOTCAR_LED_TICK_DIVIDER 10u
+#define ROBOTCAR_IMU_TICK_MS 10u
 
 struct robotcar_zephyr_io_state {
 	bool auto_report;
@@ -72,6 +73,7 @@ struct robotcar_zephyr_io_state {
 	struct robotcar_button_state button;
 	struct robotcar_status_led_state status_led;
 	struct robotcar_oled_state oled;
+	struct robotcar_imu_attitude_estimator imu_attitude;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -216,10 +218,14 @@ static void update_imu_snapshot(struct robotcar_zephyr_io_state *state)
 	}
 	if (!state->imu_ready) {
 		robotcar_imu_clear_snapshot(&state->report_snapshot);
+		robotcar_imu_attitude_init(&state->imu_attitude);
 		return;
 	}
 	if (robotcar_icm20948_sample(&raw) == 0) {
 		robotcar_imu_update_icm20948_snapshot(&state->report_snapshot, &raw);
+		(void)robotcar_imu_update_icm20948_attitude(
+			&state->imu_attitude, &raw, ROBOTCAR_IMU_TICK_MS,
+			&state->report_snapshot.attitude);
 	}
 }
 
@@ -464,6 +470,7 @@ static void reset_state(void *user)
 
 	state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
 	robotcar_imu_clear_snapshot(&state->report_snapshot);
+	robotcar_imu_attitude_init(&state->imu_attitude);
 	robotcar_encoder_state_init(&state->encoder);
 	for (size_t i = 0; i < 4u; i++) {
 		state->motor_pwm[i] = 0;
@@ -689,6 +696,7 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_button_init(&io_state.button);
 	robotcar_status_led_init(&io_state.status_led);
 	robotcar_oled_init(&io_state.oled);
+	robotcar_imu_attitude_init(&io_state.imu_attitude);
 	robotcar_settings_defaults(&io_state.active_settings);
 	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
