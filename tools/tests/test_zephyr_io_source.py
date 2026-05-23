@@ -14,6 +14,8 @@ BUTTON_SOURCE = ROOT / "src" / "robotcar_button.c"
 BUTTON_HEADER = ROOT / "src" / "robotcar_button.h"
 LED_SOURCE = ROOT / "src" / "robotcar_led.c"
 LED_HEADER = ROOT / "src" / "robotcar_led.h"
+RGB_STRIP_SOURCE = ROOT / "src" / "robotcar_rgb_strip.c"
+RGB_STRIP_HEADER = ROOT / "src" / "robotcar_rgb_strip.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -130,6 +132,22 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_zephyr_led_set_system", source)
         self.assertIn("robotcar_status_led_tick_100ms", source)
         self.assertIn("led_tick_divider", source)
+
+    def test_rgb_strip_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(RGB_STRIP_SOURCE.exists())
+        self.assertTrue(RGB_STRIP_HEADER.exists())
+        self.assertIn("src/robotcar_rgb_strip.c", cmake)
+
+    def test_rgb_commands_and_effect_ticks_flush_led_strip(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar_rgb_strip.h", source)
+        self.assertIn("rgb_strip_ready", source)
+        self.assertIn("robotcar_rgb_strip_init", source)
+        self.assertIn("robotcar_rgb_strip_update(&state->rgb)", source)
+        self.assertIn("robotcar_rgb_tick(&io_state.rgb)", source)
 
 
 if __name__ == "__main__":

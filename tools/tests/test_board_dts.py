@@ -125,6 +125,35 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;", status_match.group("body"))
         self.assertIn("gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>;", system_match.group("body"))
 
+    def test_rgb_strip_uses_spi3_pb5_ws2812_binding(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"rgb-strip\s*=\s*&rgb_strip;")
+
+        spi3_body = self._overlay_node_body("spi3")
+        self.assertIn("spi3_mosi_master_pb5", spi3_body)
+        self.assertIn('status = "okay";', spi3_body)
+
+        match = re.search(r"rgb_strip:\s*ws2812@0\s*\{(?P<body>.*?)\n\t};", spi3_body, re.S)
+        self.assertIsNotNone(match, "missing rgb_strip WS2812 SPI node")
+        node_body = match.group("body")
+        self.assertIn('compatible = "worldsemi,ws2812-spi";', node_body)
+        self.assertIn("chain-length = <14>;", node_body)
+        self.assertIn("spi-max-frequency = <4500000>;", node_body)
+        self.assertIn("spi-one-frame = <0xf8>;", node_body)
+        self.assertIn("spi-zero-frame = <0x80>;", node_body)
+        self.assertIn(
+            "color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;",
+            node_body,
+        )
+
+    def test_rgb_strip_driver_is_enabled(self):
+        prj_conf = PRJ_CONF.read_text(encoding="utf-8")
+
+        self.assertIn("CONFIG_SPI=y", prj_conf)
+        self.assertIn("CONFIG_LED_STRIP=y", prj_conf)
+        self.assertIn("CONFIG_WS2812_STRIP_SPI=y", prj_conf)
+
 
 if __name__ == "__main__":
     unittest.main()
