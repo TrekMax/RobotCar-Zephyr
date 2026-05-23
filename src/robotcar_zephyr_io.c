@@ -20,6 +20,7 @@
 #include "robotcar_led.h"
 #include "robotcar_motor_pwm.h"
 #include "robotcar_oled.h"
+#include "robotcar_pwm_servo.h"
 #include "robotcar_rgb_strip.h"
 #include "robotcar_settings_storage.h"
 
@@ -58,6 +59,7 @@ struct robotcar_zephyr_io_state {
 	bool beep_gpio_ready;
 	bool button_ready;
 	bool led_gpio_ready;
+	bool pwm_servo_ready;
 	bool rgb_strip_ready;
 	bool oled_ready;
 	bool imu_ready;
@@ -409,6 +411,22 @@ static void set_motor_pwm(void *user, const int16_t pwm[4])
 	}
 }
 
+static void set_pwm_servo(void *user, uint8_t index, uint8_t angle)
+{
+	const int ret = robotcar_zephyr_pwm_servo_set_angle(index, angle);
+
+	ARG_UNUSED(user);
+	printk("pwm servo index=%u angle=%u ret=%d\n", index, angle, ret);
+}
+
+static void set_pwm_servo_all(void *user, const uint8_t angles[4])
+{
+	const int ret = robotcar_zephyr_pwm_servo_set_all(angles);
+
+	ARG_UNUSED(user);
+	printk("pwm servo all ret=%d\n", ret);
+}
+
 static void set_rgb(void *user, uint8_t index, uint8_t red, uint8_t green,
 		    uint8_t blue)
 {
@@ -729,6 +747,7 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io,
 	io_state.battery_adc_ready = robotcar_zephyr_battery_adc_init() == 0;
 	io_state.beep_gpio_ready = robotcar_zephyr_beep_init() == 0;
 	io_state.button_ready = robotcar_zephyr_button_init() == 0;
+	io_state.pwm_servo_ready = robotcar_zephyr_pwm_servo_init() == 0;
 	io_state.led_tick_divider = 0u;
 	io_state.led_gpio_ready = robotcar_zephyr_led_init() == 0;
 	update_led_outputs(&io_state);
@@ -750,6 +769,8 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io,
 		.user = &io_state,
 		.set_auto_report = set_auto_report,
 		.set_beep = set_beep,
+		.set_pwm_servo = set_pwm_servo,
+		.set_pwm_servo_all = set_pwm_servo_all,
 		.set_rgb = set_rgb,
 		.set_rgb_effect = set_rgb_effect,
 		.set_motor_pwm = set_motor_pwm,

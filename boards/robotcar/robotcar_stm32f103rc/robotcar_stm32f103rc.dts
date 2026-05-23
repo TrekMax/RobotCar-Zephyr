@@ -79,9 +79,37 @@
 		encoder-m4 = &qdec3;
 		battery-adc = &battery_adc;
 		beeper = &beeper;
+		pwm-servo1 = &pwm_servo1;
+		pwm-servo2 = &pwm_servo2;
+		pwm-servo3 = &pwm_servo3;
+		pwm-servo4 = &pwm_servo4;
 		rgb-strip = &rgb_strip;
 		imu-spi = &icm20948;
 		watchdog0 = &iwdg;
+	};
+
+	pwm_servo_outputs {
+		compatible = "gpio-leds";
+
+		pwm_servo1: pwm-servo1 {
+			gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
+			label = "PWM Servo J1";
+		};
+
+		pwm_servo2: pwm-servo2 {
+			gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
+			label = "PWM Servo J2";
+		};
+
+		pwm_servo3: pwm-servo3 {
+			gpios = <&gpioc 1 GPIO_ACTIVE_HIGH>;
+			label = "PWM Servo J3";
+		};
+
+		pwm_servo4: pwm-servo4 {
+			gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+			label = "PWM Servo J4";
+		};
 	};
 
 	motor_pwm_outputs {

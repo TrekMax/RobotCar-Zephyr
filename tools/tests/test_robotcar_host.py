@@ -130,9 +130,11 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
     def test_build_pwm_servo_rejects_invalid_values(self):
         with self.assertRaises(ProtocolError):
-            build_pwm_servo(4, 90)
+            build_pwm_servo(0, 90)
         with self.assertRaises(ProtocolError):
-            build_pwm_servo(0, 181)
+            build_pwm_servo(5, 90)
+        with self.assertRaises(ProtocolError):
+            build_pwm_servo(1, 181)
         with self.assertRaises(ProtocolError):
             build_pwm_servo_all([0, 90, 180])
 

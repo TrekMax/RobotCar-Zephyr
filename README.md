@@ -57,6 +57,8 @@ python3 tools/robotcar_host.py clear-yaw
 python3 tools/robotcar_host.py reset-flash
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py beep --ms 100
+python3 tools/robotcar_host.py pwm-servo --index 1 --angle 90
+python3 tools/robotcar_host.py pwm-servo-all --j1 90 --j2 90 --j3 90 --j4 90
 python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
 python3 tools/robotcar_host.py oled --flag 2
 python3 tools/robotcar_host.py pid motor --kp 1.0 --ki 0.02 --kd 0.1

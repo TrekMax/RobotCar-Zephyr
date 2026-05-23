@@ -12,6 +12,9 @@ struct fake_io {
 	struct robotcar_motion_command motion;
 	bool yaw_adjust;
 	bool saved;
+	uint8_t pwm_servo_index;
+	uint8_t pwm_servo_angle;
+	uint8_t pwm_servo_all[4];
 	uint8_t rgb_effect;
 	uint8_t rgb_speed;
 	uint8_t rgb_color;
@@ -38,6 +41,20 @@ static void fake_beep(void *user, uint16_t duration_ms)
 static void fake_pwm(void *user, const int16_t pwm[4])
 {
 	memcpy(((struct fake_io *)user)->pwm, pwm, sizeof(((struct fake_io *)user)->pwm));
+}
+
+static void fake_pwm_servo(void *user, uint8_t index, uint8_t angle)
+{
+	struct fake_io *fake = user;
+
+	fake->pwm_servo_index = index;
+	fake->pwm_servo_angle = angle;
+}
+
+static void fake_pwm_servo_all(void *user, const uint8_t angles[4])
+{
+	memcpy(((struct fake_io *)user)->pwm_servo_all,
+	       angles, sizeof(((struct fake_io *)user)->pwm_servo_all));
 }
 
 static void fake_motion(void *user, struct robotcar_motion_command command,
@@ -128,6 +145,8 @@ static void setup_service(struct robotcar_command_service *service,
 	const struct robotcar_command_io io = {
 		.user = fake,
 		.set_beep = fake_beep,
+		.set_pwm_servo = fake_pwm_servo,
+		.set_pwm_servo_all = fake_pwm_servo_all,
 		.set_rgb_effect = fake_rgb_effect,
 		.set_motor_pwm = fake_pwm,
 		.set_motion = fake_motion,
@@ -181,6 +200,31 @@ ZTEST(command_service, test_motor_command_scales_percent_to_pwm)
 	zassert_equal(fake.pwm[1], -3600);
 	zassert_equal(fake.pwm[2], 2600);
 	zassert_equal(fake.pwm[3], -2600);
+}
+
+ZTEST(command_service, test_pwm_servo_commands_use_legacy_one_based_ids)
+{
+	struct robotcar_command_service service;
+	struct fake_io fake;
+	const struct robotcar_frame single = {
+		.function = ROBOTCAR_FUNC_PWM_SERVO,
+		.payload_len = 2,
+		.payload = {1, 45},
+	};
+	const struct robotcar_frame all = {
+		.function = ROBOTCAR_FUNC_PWM_SERVO_ALL,
+		.payload_len = 4,
+		.payload = {0, 45, 90, 180},
+	};
+
+	setup_service(&service, &fake);
+	zassert_equal(robotcar_command_service_handle_frame(&service, &single),
+		      ROBOTCAR_COMMAND_OK);
+	zassert_equal(fake.pwm_servo_index, 0);
+	zassert_equal(fake.pwm_servo_angle, 45);
+	zassert_equal(robotcar_command_service_handle_frame(&service, &all),
+		      ROBOTCAR_COMMAND_OK);
+	zassert_mem_equal(fake.pwm_servo_all, all.payload, 4);
 }
 
 ZTEST(command_service, test_motor_command_adds_mecanum_dead_zone)

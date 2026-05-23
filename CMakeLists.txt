@@ -14,6 +14,7 @@ target_sources(app PRIVATE
 	src/robotcar_zephyr_io.c
 	src/robotcar_settings_storage.c
 	src/robotcar_motor_pwm.c
+	src/robotcar_pwm_servo.c
 	src/robotcar_encoder.c
 	src/robotcar_battery_adc.c
 	src/robotcar_beep.c

@@ -18,6 +18,8 @@ MAX_PAYLOAD = 24
 
 FUNC_AUTO_REPORT = 0x01
 FUNC_BEEP = 0x02
+FUNC_PWM_SERVO = 0x03
+FUNC_PWM_SERVO_ALL = 0x04
 FUNC_RGB = 0x05
 FUNC_RGB_EFFECT = 0x06
 FUNC_REPORT_SPEED = 0x0A
@@ -202,6 +204,18 @@ def build_oled_flag(flag: int) -> bytes:
     return pack_frame(FUNC_OLED_FLAG, bytes([flag]))
 
 
+def build_pwm_servo(index: int, angle: int) -> bytes:
+    if not 1 <= index <= 4:
+        raise ProtocolError("pwm servo index must be in [1, 4]")
+    return pack_frame(FUNC_PWM_SERVO, bytes([index, _servo_angle(angle)]))
+
+
+def build_pwm_servo_all(angles: list[int] | tuple[int, ...]) -> bytes:
+    if len(angles) != 4:
+        raise ProtocolError("pwm servo all requires four angles")
+    return pack_frame(FUNC_PWM_SERVO_ALL, bytes(_servo_angle(angle) for angle in angles))
+
+
 def build_clear_yaw() -> bytes:
     return pack_frame(FUNC_TEST_CLEAR_YAW, bytes([1]))
 
@@ -352,6 +366,12 @@ def _int8(value: int) -> int:
 def _u8(value: int, name: str) -> int:
     if value < 0 or value > 255:
         raise ProtocolError(f"{name} must be in [0, 255]")
+    return value
+
+
+def _servo_angle(value: int) -> int:
+    if value < 0 or value > 180:
+        raise ProtocolError("pwm servo angle must be in [0, 180]")
     return value
 
 
@@ -619,6 +639,16 @@ def _command_oled(args: argparse.Namespace) -> int:
     return _send_and_optionally_wait(args, build_oled_flag(args.flag))
 
 
+def _command_pwm_servo(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(args, build_pwm_servo(args.index, args.angle))
+
+
+def _command_pwm_servo_all(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_pwm_servo_all([args.j1, args.j2, args.j3, args.j4])
+    )
+
+
 def _command_request(args: argparse.Namespace) -> int:
     args.wait = True
     return _send_and_optionally_wait(
@@ -832,6 +862,16 @@ def build_parser() -> argparse.ArgumentParser:
     oled = sub.add_parser("oled")
     oled.add_argument("--flag", type=int, required=True)
     oled.set_defaults(func=_command_oled)
+
+    pwm_servo = sub.add_parser("pwm-servo")
+    pwm_servo.add_argument("--index", type=int, required=True)
+    pwm_servo.add_argument("--angle", type=int, required=True)
+    pwm_servo.set_defaults(func=_command_pwm_servo)
+
+    pwm_servo_all = sub.add_parser("pwm-servo-all")
+    for name in ("j1", "j2", "j3", "j4"):
+        pwm_servo_all.add_argument(f"--{name}", type=int, required=True)
+    pwm_servo_all.set_defaults(func=_command_pwm_servo_all)
 
     request = sub.add_parser("request")
     request.add_argument("--func", dest="request_func", type=_parse_int, required=True)

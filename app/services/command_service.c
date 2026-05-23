@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "robotcar/bus_servo.h"
+#include "robotcar/pwm_servo.h"
 
 static uint16_t read_le16(const uint8_t *data)
 {
@@ -113,8 +114,13 @@ enum robotcar_command_status robotcar_command_service_handle_frame(
 		if (frame->payload_len < 2u) {
 			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
 		}
+		if ((frame->payload[0] == 0u) ||
+		    (frame->payload[0] > ROBOTCAR_PWM_SERVO_COUNT)) {
+			return ROBOTCAR_COMMAND_BAD_PAYLOAD;
+		}
 		if (service->io.set_pwm_servo != NULL) {
-			service->io.set_pwm_servo(service->io.user, frame->payload[0],
+			service->io.set_pwm_servo(service->io.user,
+						  (uint8_t)(frame->payload[0] - 1u),
 						  frame->payload[1]);
 		}
 		return ROBOTCAR_COMMAND_OK;
