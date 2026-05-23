@@ -1,0 +1,25 @@
+# CAN1 接入计划
+
+## 目标
+
+恢复旧固件 CAN1 控制入口：标准帧 ID `0x000F`，DLC 固定 8，默认 `1 Mbps`，载荷格式为 `device_id, func, param[5], checksum`。CAN 收到有效控制帧后复用现有 `robotcar_command_service_handle_frame()`，保持串口和 CAN 命令语义一致。
+
+## 方案
+
+- 板级 DTS 启用 `&can1`，使用旧硬件引脚 PB8 RX、PB9 TX，即 `can_rx_remap1_pb8` 和 `can_tx_remap1_pb9`，并在 `chosen` 中设置 `zephyr,canbus = &can1`。
+- `prj.conf` 启用 Zephyr CAN 和 STM32 bxCAN 驱动，bitrate 使用 devicetree `bus-speed = <1000000>`。
+- `main.c` 初始化 CAN 设备，添加标准帧过滤器，仅接收 `ROBOTCAR_CAN_STANDARD_ID`。
+- CAN RX 回调只入队 `struct can_frame`，主循环中解析 `robotcar_protocol_parse_can()` 并分发命令，避免中断中执行业务逻辑。
+- `FUNC_CAN_RX_BEEP` 打开后，收到任意 CAN 帧触发 50 ms 蜂鸣，兼容旧固件提示行为。
+
+## 边界
+
+- 本阶段只实现 CAN 控制帧接收；旧固件的 `CAN_Test_Send()` 和 CAN 返回包不是常规上位机协议路径，暂不实现。
+- 如果总线无终端电阻或无第二节点，`can_start()` 仍可成功，但无法完成实物收发验证。
+
+## 测试计划
+
+- Python 源码测试覆盖 DTS CAN 引脚、Kconfig、主循环 CAN 初始化和入队处理。
+- `python3 -m unittest discover -s tools/tests -v`。
+- `west build -p always -b robotcar_stm32f103rc . -d build/robotcar`。
+- 烧录后确认串口 `version`、`params` 仍正常；如现场有 CAN 节点，再发送 `FC 02 32 00 00 00 00 34` 验证蜂鸣器 50 ms 命令。
