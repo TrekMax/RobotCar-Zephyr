@@ -9,10 +9,12 @@
 #include "robotcar/motion.h"
 #include "robotcar/motion_safety.h"
 #include "robotcar/rgb.h"
+#include "robotcar/status_led.h"
 #include "robotcar_battery_adc.h"
 #include "robotcar_beep.h"
 #include "robotcar_button.h"
 #include "robotcar_encoder.h"
+#include "robotcar_led.h"
 #include "robotcar_motor_pwm.h"
 
 #include <zephyr/device.h>
@@ -37,6 +39,7 @@ static const struct device *const servo_uart;
 
 #define ROBOTCAR_VERSION_MAJOR 3u
 #define ROBOTCAR_VERSION_MINOR 5u
+#define ROBOTCAR_LED_TICK_DIVIDER 10u
 
 struct robotcar_zephyr_io_state {
 	bool auto_report;
@@ -47,7 +50,9 @@ struct robotcar_zephyr_io_state {
 	bool battery_adc_ready;
 	bool beep_gpio_ready;
 	bool button_ready;
+	bool led_gpio_ready;
 	bool motion_active;
+	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
 	struct robotcar_motion_command motion_command;
@@ -57,6 +62,7 @@ struct robotcar_zephyr_io_state {
 	struct robotcar_battery_monitor battery;
 	struct robotcar_beep_state beep;
 	struct robotcar_button_state button;
+	struct robotcar_status_led_state status_led;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -235,6 +241,35 @@ static void update_beep_output(struct robotcar_zephyr_io_state *state)
 	}
 
 	(void)robotcar_zephyr_beep_set(robotcar_beep_is_on(&state->beep));
+}
+
+static void update_led_outputs(struct robotcar_zephyr_io_state *state)
+{
+	if ((state == NULL) || !state->led_gpio_ready) {
+		return;
+	}
+
+	(void)robotcar_zephyr_led_set_status(
+		robotcar_status_led_status_on(&state->status_led));
+	(void)robotcar_zephyr_led_set_system(
+		robotcar_status_led_system_on(&state->status_led));
+}
+
+static void update_status_led_heartbeat(struct robotcar_zephyr_io_state *state)
+{
+	if ((state == NULL) || !state->led_gpio_ready) {
+		return;
+	}
+
+	state->led_tick_divider++;
+	if (state->led_tick_divider < ROBOTCAR_LED_TICK_DIVIDER) {
+		return;
+	}
+	state->led_tick_divider = 0u;
+
+	if (robotcar_status_led_tick_100ms(&state->status_led)) {
+		update_led_outputs(state);
+	}
 }
 
 static void handle_button_event(struct robotcar_zephyr_io_state *state,
@@ -545,6 +580,7 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_motion_safety_init(&io_state.safety);
 	robotcar_beep_init(&io_state.beep);
 	robotcar_button_init(&io_state.button);
+	robotcar_status_led_init(&io_state.status_led);
 	robotcar_settings_defaults(&io_state.active_settings);
 	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
@@ -552,6 +588,9 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	io_state.battery_adc_ready = robotcar_zephyr_battery_adc_init() == 0;
 	io_state.beep_gpio_ready = robotcar_zephyr_beep_init() == 0;
 	io_state.button_ready = robotcar_zephyr_button_init() == 0;
+	io_state.led_tick_divider = 0u;
+	io_state.led_gpio_ready = robotcar_zephyr_led_init() == 0;
+	update_led_outputs(&io_state);
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -599,6 +638,7 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 	if (robotcar_beep_tick_10ms(&io_state.beep)) {
 		update_beep_output(&io_state);
 	}
+	update_status_led_heartbeat(&io_state);
 	update_button(&io_state);
 	if (settings != NULL) {
 		configure_control_if_needed(&io_state, settings);

@@ -39,7 +39,7 @@ west build -b native_sim tests/protocol -d build/tests/protocol
 west build -t run -d build/tests/protocol
 ```
 
-当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`motor_pwm`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`beep`、`button`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
+当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`motor_pwm`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`beep`、`button`、`status_led`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
 
 ## 上位机调试
 
