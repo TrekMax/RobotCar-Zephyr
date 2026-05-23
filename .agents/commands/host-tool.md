@@ -26,6 +26,7 @@ python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
 python3 tools/robotcar_host.py oled --flag 2
 python3 tools/robotcar_host.py car-run run --speed 20
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
+python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0 --yaw-adjust
 python3 tools/robotcar_host.py stop
 ```
 
@@ -45,6 +46,7 @@ python3 tools/robotcar_host.py --port /dev/ttyUSB0 reset-flash
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 pwm-servo --index 1 --angle 90
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 pwm-servo-all --j1 90 --j2 90 --j3 90 --j4 90
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 motion --vx 123 --vy -45 --vz 67
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 motion --vx 100 --vy 0 --vz 0 --yaw-adjust
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 car-run run --speed 20
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 request --func 0x0a
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 motor --m1 0 --m2 0 --m3 0 --m4 0

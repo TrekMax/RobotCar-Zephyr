@@ -32,3 +32,11 @@
 - 运行 `python3 -m unittest discover -s tools/tests -v`。
 - 运行 `west build -p always -b native_sim tests/control_service -d build/tests/control_service` 和 `west build -t run -d build/tests/control_service`。
 - 目标板构建、烧录后执行 `clear-yaw`、低速 `motion --vx 100 --vy 0 --vz 0 --yaw-adjust`、`motor-state`、`stop` 回归。
+
+## 执行记录
+
+- 2026-05-23：已按 TDD 增加 `tests/control_service` 和 `tools/tests/test_zephyr_io_source.py`，覆盖 yaw PID 初始化、目标差分、限幅、旋转/Ackerman 禁用和 Zephyr IO 接入。
+- 2026-05-23：已在 `control_service` 实现 yaw PID、基础轮速目标缓存和每周期纠偏更新；Zephyr IO 已在运动命令下发时锁定当前 yaw，并在 10 ms 闭环周期调用更新。
+- 2026-05-23：`python3 -m unittest discover -s tools/tests -v` 通过 98 项测试；`native_sim` control_service 通过 8 项测试。
+- 2026-05-23：STM32F103RC 构建通过，资源占用 Flash 74844 B / 250 KiB，RAM 9780 B / 48 KiB，并已烧录到目标板。
+- 2026-05-23：USART1 回归通过，`clear-yaw` 后 `attitude-state` 返回 yaw 接近 0；低速 `motion --vx 100 --vy 0 --vz 0 --yaw-adjust` 可进入闭环输出，`stop` 后四路 PWM 回零。

@@ -82,7 +82,7 @@
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度、电池保护模型和 Zephyr NVS 参数持久化，安全服务硬件接入待补。
 - 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、SBUS UART2、ADC、电池保护、蜂鸣器、LED、按键、PWM 舵机软件 PWM、RGB SPI 输出、OLED I2C 显示、ICM20948 SPI raw 和轻量姿态估算接入；磁力计/DMP 仍需后续实现。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 74048 B / 250 KiB，RAM 9716 B / 48 KiB；片内 Flash 尾部 6 KiB 保留为 NVS 参数区。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 74844 B / 250 KiB，RAM 9780 B / 48 KiB；片内 Flash 尾部 6 KiB 保留为 NVS 参数区。
 - 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。
 - 2026-05-23 已烧录 IMU 姿态估算固件，串口验证 `imu-state` 返回 ICM20948 accel/gyro 原始数据，`attitude-state` 返回非零 roll/pitch/yaw；yaw 无磁力计校正会漂移。
 - 2026-05-23 已验证 `clear-yaw`，下发后 yaw 可清零并继续随 gyro 积分更新。
@@ -92,3 +92,4 @@
 - 2026-05-23 已接入 SBUS UART2：PA2/PA3、`100000 8E2`，主循环解析 25 字节 SBUS 帧并复用运动命令服务；烧录后串口 `version`、`params`、`motor-state` 回归正常，遥控接收机实测待连接后完成。
 - 2026-05-23 已接入阿克曼默认角和转向协议：`FUNC_AKM_DEF_ANGLE=0x30` 支持运行时/NVS 设置和读取，`FUNC_AKM_STEER_ANGLE=0x31` 控制 J1 转向舵机并在 Ackerman 运动中同步转向；烧录后串口 `params`、`ackerman-steer --angle 0`、`motor-state` 回归正常，Ackerman 实车机械方向和随车转向仍待对应底盘验证。
 - 2026-05-23 已补齐旧 `FUNC_CAR_RUN=0x11` 控制入口：平台无关层按车型将状态/速度映射为 `motion` 命令，Zephyr IO 复用闭环控制和安全停车；烧录后 `car-run stop --speed 0` 回归为四路 0，低速 `car-run run --speed 20` 输出非零 PWM，随后 `stop` 回零。
+- 2026-05-23 已实现 `motion`/`CAR_RUN` 的 yaw-adjust 闭环修正：下发瞬间锁定当前 yaw，控制服务每 10 ms 使用 yaw PID 调整左右轮目标；烧录后 `clear-yaw`、`attitude-state`、低速 `motion --yaw-adjust`、`motor-state`、`stop` 回归正常。当前 yaw 仍来自轻量估算器，未接磁力计，长期直行纠偏效果需继续路测。
