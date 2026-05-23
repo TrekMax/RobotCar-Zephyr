@@ -7,6 +7,7 @@
 #include "robotcar/command_service.h"
 #include "robotcar/protocol.h"
 #include "robotcar/report_service.h"
+#include "robotcar_settings_storage.h"
 #include "robotcar_zephyr_io.h"
 
 #if DT_NODE_HAS_STATUS(DT_ALIAS(host_uart), okay)
@@ -73,10 +74,12 @@ int main(void)
 {
 	struct robotcar_command_io io;
 	struct robotcar_report_io report_io;
+	struct robotcar_settings initial_settings;
 
-	robotcar_zephyr_io_init(&io);
+	(void)robotcar_zephyr_settings_load(&initial_settings);
+	robotcar_zephyr_io_init(&io, &initial_settings);
 	robotcar_zephyr_report_io_init(&report_io);
-	robotcar_command_service_init(&command_service, NULL, &io);
+	robotcar_command_service_init(&command_service, &initial_settings, &io);
 	robotcar_report_service_init(&report_service, &report_io, true);
 	robotcar_protocol_parser_init(&host_parser, ROBOTCAR_PTO_DEVICE_ID);
 	init_host_uart_rx();

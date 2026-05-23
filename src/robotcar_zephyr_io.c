@@ -21,6 +21,7 @@
 #include "robotcar_motor_pwm.h"
 #include "robotcar_oled.h"
 #include "robotcar_rgb_strip.h"
+#include "robotcar_settings_storage.h"
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
@@ -619,8 +620,16 @@ static void set_oled_flag(void *user, uint8_t flag)
 
 static void reset_flash(void *user)
 {
-	ARG_UNUSED(user);
-	printk("reset flash requested\n");
+	struct robotcar_zephyr_io_state *state = user;
+	struct robotcar_settings defaults;
+	const int ret = robotcar_zephyr_settings_reset();
+
+	robotcar_settings_defaults(&defaults);
+	if (state != NULL) {
+		state->auto_report = defaults.auto_report;
+		state->test_mode = defaults.test_mode;
+	}
+	printk("reset flash requested ret=%d\n", ret);
 }
 
 static void set_test_mode(void *user, uint8_t mode)
@@ -660,8 +669,9 @@ static int send_bus_servo(void *user, const uint8_t *data, size_t len)
 static void save_settings(void *user, const struct robotcar_settings *settings)
 {
 	ARG_UNUSED(user);
-	ARG_UNUSED(settings);
-	printk("settings save requested\n");
+	const int ret = robotcar_zephyr_settings_save(settings);
+
+	printk("settings save requested ret=%d\n", ret);
 }
 
 static int get_report_snapshot(void *user,
@@ -690,7 +700,8 @@ static int send_report_packet(void *user, const uint8_t *packet, size_t len)
 	return 0;
 }
 
-void robotcar_zephyr_io_init(struct robotcar_command_io *io)
+void robotcar_zephyr_io_init(struct robotcar_command_io *io,
+			     const struct robotcar_settings *initial_settings)
 {
 	if (io == NULL) {
 		return;
@@ -704,7 +715,14 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_status_led_init(&io_state.status_led);
 	robotcar_oled_init(&io_state.oled);
 	robotcar_imu_attitude_init(&io_state.imu_attitude);
-	robotcar_settings_defaults(&io_state.active_settings);
+	if (initial_settings != NULL) {
+		io_state.active_settings = *initial_settings;
+	} else {
+		robotcar_settings_defaults(&io_state.active_settings);
+	}
+	robotcar_settings_sanitize(&io_state.active_settings);
+	io_state.auto_report = io_state.active_settings.auto_report;
+	io_state.test_mode = io_state.active_settings.test_mode;
 	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
 	io_state.control_initialized = true;

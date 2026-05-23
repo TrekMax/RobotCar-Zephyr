@@ -225,7 +225,7 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_FLASH=y", prj_conf)
         self.assertIn("CONFIG_FLASH_MAP=y", prj_conf)
         self.assertIn("CONFIG_NVS=y", prj_conf)
-        self.assertIn("CONFIG_MPU_ALLOW_FLASH_WRITE=y", prj_conf)
+        self.assertIn("CONFIG_USE_DT_CODE_PARTITION=y", prj_conf)
 
 
 if __name__ == "__main__":

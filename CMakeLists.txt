@@ -12,6 +12,7 @@ target_include_directories(app PRIVATE
 target_sources(app PRIVATE
 	src/main.c
 	src/robotcar_zephyr_io.c
+	src/robotcar_settings_storage.c
 	src/robotcar_motor_pwm.c
 	src/robotcar_encoder.c
 	src/robotcar_battery_adc.c
