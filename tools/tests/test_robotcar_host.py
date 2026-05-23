@@ -4,6 +4,7 @@ from tools.robotcar_host import (
     FUNC_AUTO_REPORT,
     FUNC_MOTOR,
     FUNC_MOTION,
+    FUNC_OLED_FLAG,
     FUNC_RGB,
     FUNC_RGB_EFFECT,
     FUNC_REPORT_ENCODER,
@@ -18,6 +19,7 @@ from tools.robotcar_host import (
     FrameParser,
     ProtocolError,
     build_motion,
+    build_oled_flag,
     build_pid,
     build_rgb,
     build_rgb_effect,
@@ -93,6 +95,16 @@ class RobotCarHostProtocolTest(unittest.TestCase):
             build_rgb_effect(effect=7, speed=5, color=0)
         with self.assertRaises(ProtocolError):
             build_rgb_effect(effect=1, speed=0, color=0)
+
+    def test_build_oled_flag_packs_display_page(self):
+        frame = build_oled_flag(2)
+
+        self.assertEqual(frame[3], FUNC_OLED_FLAG)
+        self.assertEqual(frame[4:5], bytes([2]))
+
+    def test_build_oled_flag_rejects_invalid_page(self):
+        with self.assertRaises(ProtocolError):
+            build_oled_flag(5)
 
     def test_parser_handles_noise_and_fragmented_reply(self):
         reply = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_VERSION, 0x03, 0x05])
@@ -249,6 +261,13 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(rgb.green, 20)
         self.assertTrue(callable(effect.func))
         self.assertEqual(effect.command, "rgb-effect")
+
+    def test_oled_parser_registers_command_handler(self):
+        args = build_parser().parse_args(["oled", "--flag", "2"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "oled")
+        self.assertEqual(args.flag, 2)
 
     def test_pid_parser_registers_command_handler(self):
         args = build_parser().parse_args(
