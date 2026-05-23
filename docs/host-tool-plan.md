@@ -13,11 +13,12 @@
 - `status`：短时间内请求版本、速度和编码器。
 - `auto-report on|off`：开关自动上报，可选保存。
 - `motion --vx --vy --vz`：发送 `FUNC_MOTION` 控制命令。
+- `pid motor|yaw --kp --ki --kd`：设置运行时电机或偏航 PID，确认稳定后可加 `--save` 持久化。
 - `motor --m1 --m2 --m3 --m4`：发送四路开环电机百分比。
 - `motor-state`：读取固件当前四路 PWM 命令，排查上位机命令链路。
 - `encoder-state`：读取四路编码器累计计数。
 - `speed-state`：读取编码器估算出的车体速度快照。
-- `motion-trace --vx --vy --vz --duration --interval`：周期刷新运动命令并采集速度、PWM、编码器 CSV，用于闭环调参。
+- `motion-trace --vx --vy --vz --duration --interval [--output trace.csv]`：周期刷新运动命令并采集速度、PWM、编码器 CSV，用于闭环调参。
 - `stop`：发送 `FUNC_RESET_STATE` 急停/复位状态。
 - `beep --ms`：蜂鸣器测试。
 - `request --func --param`：通用请求入口。
@@ -78,3 +79,5 @@
 - 新增 `motion-trace`：单次串口会话中按间隔重复发送 `motion`，并采集 `speed-state`、`motor-state`、`encoder-state` 合并成 CSV；命令结束或异常时自动发送 `stop`。
 - 已烧录运动安全版本并复测：单次 `motion --vx 100 --vy 0 --vz 0` 后等待 0.75 s，`motor-state` 与 `speed-state` 均自动回到 0，编码器保留短运行累计值。
 - 已验证 `motion-trace --vx 100 --vy 0 --vz 0 --duration 0.8 --interval 0.2` 能连续输出 CSV，结束后 `motor-state` 和 `speed-state` 自动归零。悬空采集中存在 PID 反向修正，下一阶段需围绕该 trace 数据调小超调和耦合。
+- 已新增上位机 PID 设置命令：`pid motor --kp 0.8 --ki 0.02 --kd 0.1` 和 `pid yaw ...`，P/I/D 按协议乘 1000 后小端下发；默认不保存，只有显式 `--save` 才携带 `0x5F`。
+- `motion-trace` 已支持 `--output`，便于保存每组 PID 调参 CSV 与后续对比。

@@ -81,6 +81,12 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - PID：`FF FB 09 func P_L P_H I_L I_H D_L D_H checksum`，`func` 为 `0x13` 或 `0x14`，P/I/D 按实际值乘 1000 后以 16 位小端返回。
 - 单字节运行状态：`FF FB 04 func value checksum`，用于 `FUNC_CAN_RX_BEEP`、`FUNC_OLED_FLAG`、`FUNC_TESE_MODE` 等运行时开关或状态。
 
+## 参数下发
+
+- PID：`FF FC 0A func P_L P_H I_L I_H D_L D_H verify checksum`，`func` 为 `0x13` 或 `0x14`。P/I/D 为非负浮点值乘 1000 后的 16 位小端整数；`verify=0x5F` 时请求持久化，否则只修改运行时参数。
+- 运动：`FF FC 0A 12 flag Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H checksum`，`Vx/Vy/Vz` 为 16 位小端有符号目标速度，`flag bit7` 表示启用偏航修正。
+- 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
+
 ## 请求数据
 
 主控通过 `FUNC_REQUEST_DATA` 请求状态：`FF FC 05 50 target_func param checksum`。当前必须支持：
