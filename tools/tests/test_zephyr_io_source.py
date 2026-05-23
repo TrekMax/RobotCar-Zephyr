@@ -6,6 +6,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "robotcar_zephyr_io.c"
 HEADER = ROOT / "src" / "robotcar_zephyr_io.h"
 MAIN = ROOT / "src" / "main.c"
+BATTERY_SOURCE = ROOT / "src" / "robotcar_battery_adc.c"
+BATTERY_HEADER = ROOT / "src" / "robotcar_battery_adc.h"
+CMAKE = ROOT / "CMakeLists.txt"
 
 
 class ZephyrIoSourceTest(unittest.TestCase):
@@ -42,6 +45,28 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_motion_safety_disarm", source)
         self.assertIn("robotcar_motion_safety_tick", source)
         self.assertIn("handle_motion_safety_event", source)
+
+    def test_battery_adc_adapter_files_are_part_of_firmware_build(self):
+        self.assertTrue(BATTERY_SOURCE.exists())
+        self.assertTrue(BATTERY_HEADER.exists())
+        self.assertIn("src/robotcar_battery_adc.c", CMAKE.read_text(encoding="utf-8"))
+
+    def test_tick_updates_battery_voltage_and_stops_on_fault(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar_zephyr_battery_read_z10", source)
+        self.assertIn("report_snapshot.speed.voltage_z10", source)
+        self.assertIn("robotcar_battery_update", source)
+        self.assertIn("ROBOTCAR_BATTERY_NORMAL", source)
+        self.assertIn("stop_motors(state)", source)
+
+    def test_battery_adapter_reads_adc_channel_and_uses_legacy_conversion(self):
+        source = BATTERY_SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("ADC_DT_SPEC_GET", source)
+        self.assertIn("adc_channel_setup_dt", source)
+        self.assertIn("adc_read_dt", source)
+        self.assertIn("robotcar_battery_adc_raw_to_z10", source)
 
 
 if __name__ == "__main__":

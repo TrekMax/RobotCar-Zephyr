@@ -11,6 +11,7 @@ BOARD_DTS = (
     / "robotcar_stm32f103rc"
     / "robotcar_stm32f103rc.dts"
 )
+PRJ_CONF = ROOT / "prj.conf"
 
 
 class BoardDevicetreeTest(unittest.TestCase):
@@ -67,6 +68,19 @@ class BoardDevicetreeTest(unittest.TestCase):
             self.assertIn("st,counts-per-revolution = <1040>;", decoder_body)
             self.assertIn(pin_a, decoder_body)
             self.assertIn(pin_b, decoder_body)
+
+    def test_battery_adc_uses_pc4_adc1_channel14(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"battery-adc\s*=\s*&battery_adc;")
+        self.assertIsNotNone(
+            re.search(r"battery_adc:\s*battery-adc\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        )
+        self.assertIn("io-channels = <&adc1 14>;", self.text)
+        self.assertIn("adc1_in14_pc4", self._overlay_node_body("adc1"))
+
+    def test_adc_driver_is_enabled(self):
+        self.assertIn("CONFIG_ADC=y", PRJ_CONF.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
