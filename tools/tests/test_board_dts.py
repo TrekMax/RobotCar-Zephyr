@@ -104,6 +104,27 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIsNotNone(match, "missing beeper GPIO node")
         self.assertIn("gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;", match.group("body"))
 
+    def test_status_leds_use_legacy_active_high_gpios(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"led0\s*=\s*&status_led;")
+        self.assertRegex(aliases_body.group("body"), r"led1\s*=\s*&system_led;")
+
+        status_match = re.search(
+            r"status_led:\s*status_led\s*\{(?P<body>.*?)\n\t\t};",
+            self.text,
+            re.S,
+        )
+        system_match = re.search(
+            r"system_led:\s*system_led\s*\{(?P<body>.*?)\n\t\t};",
+            self.text,
+            re.S,
+        )
+        self.assertIsNotNone(status_match, "missing status LED node")
+        self.assertIsNotNone(system_match, "missing system LED node")
+        self.assertIn("gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;", status_match.group("body"))
+        self.assertIn("gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>;", system_match.group("body"))
+
 
 if __name__ == "__main__":
     unittest.main()

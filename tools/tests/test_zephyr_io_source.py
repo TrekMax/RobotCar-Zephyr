@@ -12,6 +12,8 @@ BEEP_SOURCE = ROOT / "src" / "robotcar_beep.c"
 BEEP_HEADER = ROOT / "src" / "robotcar_beep.h"
 BUTTON_SOURCE = ROOT / "src" / "robotcar_button.c"
 BUTTON_HEADER = ROOT / "src" / "robotcar_button.h"
+LED_SOURCE = ROOT / "src" / "robotcar_led.c"
+LED_HEADER = ROOT / "src" / "robotcar_led.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -109,6 +111,25 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("ROBOTCAR_BUTTON_EVENT_LONG_PRESS", source)
         self.assertIn("robotcar_beep_set(&state->beep, 50u)", source)
         self.assertIn("stop_motors(state)", source)
+
+    def test_led_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(LED_SOURCE.exists())
+        self.assertTrue(LED_HEADER.exists())
+        self.assertIn("app/core/status_led.c", cmake)
+        self.assertIn("src/robotcar_led.c", cmake)
+
+    def test_tick_drives_status_led_heartbeat(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar/status_led.h", source)
+        self.assertIn("robotcar_led.h", source)
+        self.assertIn("robotcar_zephyr_led_init", source)
+        self.assertIn("robotcar_zephyr_led_set_status", source)
+        self.assertIn("robotcar_zephyr_led_set_system", source)
+        self.assertIn("robotcar_status_led_tick_100ms", source)
+        self.assertIn("led_tick_divider", source)
 
 
 if __name__ == "__main__":
