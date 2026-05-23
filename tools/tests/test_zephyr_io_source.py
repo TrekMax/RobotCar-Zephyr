@@ -294,6 +294,24 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_command_service_handle_frame(&command_service, &command)", main)
         self.assertIn("process_can_frames()", main)
 
+    def test_main_receives_sbus_bytes_from_uart2_and_dispatches_motion(self):
+        main = MAIN.read_text(encoding="utf-8")
+
+        self.assertIn('"robotcar/sbus.h"', main)
+        self.assertIn("DT_ALIAS(sbus_uart)", main)
+        self.assertIn("static struct robotcar_sbus_parser sbus_parser", main)
+        self.assertIn("K_MSGQ_DEFINE(sbus_uart_rx_queue", main)
+        self.assertIn("uart_irq_callback_user_data_set(sbus_uart, sbus_uart_isr, NULL)", main)
+        self.assertIn("robotcar_sbus_parser_init(&sbus_parser)", main)
+        self.assertIn("robotcar_sbus_parse_byte(&sbus_parser, byte, &sbus_frame)", main)
+        self.assertIn(
+            "robotcar_sbus_to_motion(command_service.settings.car_type, &sbus_frame, &command)",
+            main,
+        )
+        self.assertIn("ROBOTCAR_FUNC_MOTION", main)
+        self.assertIn("robotcar_command_service_handle_frame(&command_service, &motion_frame)", main)
+        self.assertIn("process_sbus_uart()", main)
+
     def test_can_rx_beep_is_handled_in_io_layer(self):
         header = HEADER.read_text(encoding="utf-8")
         source = SOURCE.read_text(encoding="utf-8")

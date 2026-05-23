@@ -258,6 +258,20 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("sample-point = <778>;", can1_body)
         self.assertIn('status = "okay";', can1_body)
 
+    def test_sbus_uart_uses_legacy_usart2_100k_8e2(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"sbus-uart\s*=\s*&usart2;")
+
+        usart2_body = self._overlay_node_body("usart2")
+        self.assertIn("usart2_tx_pa2", usart2_body)
+        self.assertIn("usart2_rx_pa3", usart2_body)
+        self.assertIn("current-speed = <100000>;", usart2_body)
+        self.assertIn("data-bits = <8>;", usart2_body)
+        self.assertIn('parity = "even";', usart2_body)
+        self.assertIn('stop-bits = "2";', usart2_body)
+        self.assertIn('status = "okay";', usart2_body)
+
     def test_can_driver_options_are_enabled(self):
         prj_conf = PRJ_CONF.read_text(encoding="utf-8")
 
