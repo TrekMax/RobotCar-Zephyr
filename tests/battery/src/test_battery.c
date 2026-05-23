@@ -10,6 +10,13 @@ ZTEST(battery, test_thresholds_follow_legacy_car_types)
 	zassert_equal(robotcar_battery_over_threshold(ROBOTCAR_CAR_SUNRISE), 85);
 }
 
+ZTEST(battery, test_adc_raw_to_voltage_z10_matches_legacy_formula)
+{
+	zassert_equal(robotcar_battery_adc_raw_to_z10(0), 0);
+	zassert_equal(robotcar_battery_adc_raw_to_z10(2048), 66);
+	zassert_equal(robotcar_battery_adc_raw_to_z10(4095), 132);
+}
+
 ZTEST(battery, test_normal_car_low_voltage_filters_65_to_85_range)
 {
 	struct robotcar_battery_monitor monitor;
