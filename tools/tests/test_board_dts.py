@@ -183,6 +183,7 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_DISPLAY=y", prj_conf)
         self.assertIn("CONFIG_SSD1306=y", prj_conf)
         self.assertIn("CONFIG_CHARACTER_FRAMEBUFFER=y", prj_conf)
+        self.assertIn("CONFIG_HEAP_MEM_POOL_SIZE=1024", prj_conf)
 
 
 if __name__ == "__main__":

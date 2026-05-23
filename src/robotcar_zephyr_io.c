@@ -8,6 +8,7 @@
 #include "robotcar/motor_pwm.h"
 #include "robotcar/motion.h"
 #include "robotcar/motion_safety.h"
+#include "robotcar/oled.h"
 #include "robotcar/rgb.h"
 #include "robotcar/status_led.h"
 #include "robotcar_battery_adc.h"
@@ -16,6 +17,7 @@
 #include "robotcar_encoder.h"
 #include "robotcar_led.h"
 #include "robotcar_motor_pwm.h"
+#include "robotcar_oled.h"
 #include "robotcar_rgb_strip.h"
 
 #include <zephyr/device.h>
@@ -53,6 +55,7 @@ struct robotcar_zephyr_io_state {
 	bool button_ready;
 	bool led_gpio_ready;
 	bool rgb_strip_ready;
+	bool oled_ready;
 	bool motion_active;
 	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
@@ -65,6 +68,7 @@ struct robotcar_zephyr_io_state {
 	struct robotcar_beep_state beep;
 	struct robotcar_button_state button;
 	struct robotcar_status_led_state status_led;
+	struct robotcar_oled_state oled;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -281,6 +285,38 @@ static void update_rgb_output(struct robotcar_zephyr_io_state *state)
 	}
 
 	(void)robotcar_rgb_strip_update(&state->rgb);
+}
+
+static void show_current_oled_page(struct robotcar_zephyr_io_state *state)
+{
+	if ((state == NULL) || !state->oled_ready) {
+		return;
+	}
+
+	(void)robotcar_zephyr_oled_show_page(state->oled.flag,
+					     &state->report_snapshot,
+					     state->motor_pwm, state->test_mode);
+}
+
+static void update_oled_page(struct robotcar_zephyr_io_state *state)
+{
+	enum robotcar_oled_event event;
+
+	if ((state == NULL) || !state->oled_ready) {
+		return;
+	}
+
+	event = robotcar_oled_tick_10ms(&state->oled);
+	if (event == ROBOTCAR_OLED_EVENT_CLEAR) {
+		(void)robotcar_zephyr_oled_clear();
+		return;
+	}
+	if (event == ROBOTCAR_OLED_EVENT_REFRESH) {
+		(void)robotcar_zephyr_oled_show_page(state->oled.flag,
+						     &state->report_snapshot,
+						     state->motor_pwm,
+						     state->test_mode);
+	}
 }
 
 static void handle_button_event(struct robotcar_zephyr_io_state *state,
@@ -518,8 +554,17 @@ static void set_oled_flag(void *user, uint8_t flag)
 {
 	struct robotcar_zephyr_io_state *state = user;
 
-	state->oled_flag = flag;
-	printk("oled flag=%u\n", flag);
+	if (robotcar_oled_set_flag(&state->oled, flag) == 0) {
+		state->oled_flag = flag;
+	} else {
+		state->oled_flag = ROBOTCAR_OLED_FLAG_NO_DISPLAY;
+	}
+	if (state->oled.flag == ROBOTCAR_OLED_FLAG_NO_DISPLAY) {
+		(void)robotcar_zephyr_oled_clear();
+	} else {
+		show_current_oled_page(state);
+	}
+	printk("oled flag=%u\n", state->oled_flag);
 }
 
 static void reset_flash(void *user)
@@ -600,6 +645,7 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_beep_init(&io_state.beep);
 	robotcar_button_init(&io_state.button);
 	robotcar_status_led_init(&io_state.status_led);
+	robotcar_oled_init(&io_state.oled);
 	robotcar_settings_defaults(&io_state.active_settings);
 	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
@@ -612,6 +658,12 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	update_led_outputs(&io_state);
 	io_state.rgb_strip_ready = robotcar_rgb_strip_init() == 0;
 	update_rgb_output(&io_state);
+	io_state.oled_ready = robotcar_zephyr_oled_init() == 0;
+	if (io_state.oled_ready) {
+		(void)robotcar_zephyr_oled_show_boot(
+			io_state.active_settings.car_type, ROBOTCAR_VERSION_MAJOR,
+			ROBOTCAR_VERSION_MINOR);
+	}
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -675,4 +727,5 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 			handle_motion_safety_event(&io_state, event);
 		}
 	}
+	update_oled_page(&io_state);
 }

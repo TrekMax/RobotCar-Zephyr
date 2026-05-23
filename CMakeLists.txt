@@ -19,11 +19,13 @@ target_sources(app PRIVATE
 	src/robotcar_button.c
 	src/robotcar_led.c
 	src/robotcar_rgb_strip.c
+	src/robotcar_oled.c
 	app/core/protocol.c
 	app/core/report_packet.c
 	app/core/beep.c
 	app/core/button.c
 	app/core/status_led.c
+	app/core/oled.c
 	app/core/motor_pwm.c
 	app/core/motion_safety.c
 	app/core/pid.c
