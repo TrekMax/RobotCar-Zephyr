@@ -8,6 +8,7 @@ from tools.robotcar_host import (
     FUNC_REPORT_SPEED,
     FUNC_REQUEST_DATA,
     FUNC_SET_MOTOR_PID,
+    FUNC_SET_YAW_PID,
     FUNC_VERSION,
     PTO_DEVICE_ID,
     PTO_HEAD,
@@ -15,6 +16,7 @@ from tools.robotcar_host import (
     FrameParser,
     ProtocolError,
     build_motion,
+    build_pid,
     build_parser,
     checksum,
     decode_reply,
@@ -43,6 +45,28 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(frame[5:7], (100).to_bytes(2, "little", signed=True))
         self.assertEqual(frame[7:9], (-200).to_bytes(2, "little", signed=True))
         self.assertEqual(frame[9:11], (300).to_bytes(2, "little", signed=True))
+
+    def test_build_pid_packs_scaled_little_endian_gains(self):
+        frame = build_pid(FUNC_SET_MOTOR_PID, kp=0.8, ki=0.02, kd=0.1)
+
+        self.assertEqual(frame[3], FUNC_SET_MOTOR_PID)
+        self.assertEqual(frame[4:6], (800).to_bytes(2, "little"))
+        self.assertEqual(frame[6:8], (20).to_bytes(2, "little"))
+        self.assertEqual(frame[8:10], (100).to_bytes(2, "little"))
+        self.assertEqual(frame[10], 0)
+
+    def test_build_pid_can_request_persistent_save(self):
+        frame = build_pid(FUNC_SET_YAW_PID, kp=0.4, ki=0.0, kd=0.1, save=True)
+
+        self.assertEqual(frame[3], FUNC_SET_YAW_PID)
+        self.assertEqual(frame[10], 0x5F)
+
+    def test_build_pid_rejects_invalid_gains(self):
+        with self.assertRaises(ProtocolError):
+            build_pid(FUNC_SET_MOTOR_PID, kp=-0.1, ki=0.0, kd=0.0)
+
+        with self.assertRaises(ProtocolError):
+            build_pid(FUNC_SET_MOTOR_PID, kp=0.0, ki=11.0, kd=0.0)
 
     def test_parser_handles_noise_and_fragmented_reply(self):
         reply = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_VERSION, 0x03, 0x05])
@@ -174,6 +198,8 @@ class RobotCarHostProtocolTest(unittest.TestCase):
                 "1.5",
                 "--interval",
                 "0.2",
+                "--output",
+                "trace.csv",
             ]
         )
 
@@ -182,6 +208,30 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(args.vx, 100)
         self.assertEqual(args.duration, 1.5)
         self.assertEqual(args.interval, 0.2)
+        self.assertEqual(args.output, "trace.csv")
+
+    def test_pid_parser_registers_command_handler(self):
+        args = build_parser().parse_args(
+            [
+                "pid",
+                "motor",
+                "--kp",
+                "0.8",
+                "--ki",
+                "0.02",
+                "--kd",
+                "0.1",
+                "--save",
+            ]
+        )
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "pid")
+        self.assertEqual(args.target, "motor")
+        self.assertEqual(args.kp, 0.8)
+        self.assertEqual(args.ki, 0.02)
+        self.assertEqual(args.kd, 0.1)
+        self.assertTrue(args.save)
 
     def test_format_trace_row_outputs_stable_csv_columns(self):
         row = format_trace_row(
