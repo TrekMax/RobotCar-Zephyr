@@ -2,6 +2,17 @@
 
 #include <stddef.h>
 
+static float clamp_to_target_direction(float pwm, float target)
+{
+	if (target > 0.0f) {
+		return pwm < 0.0f ? 0.0f : pwm;
+	}
+	if (target < 0.0f) {
+		return pwm > 0.0f ? 0.0f : pwm;
+	}
+	return 0.0f;
+}
+
 void robotcar_control_service_init(struct robotcar_control_service *service,
 				   const struct robotcar_settings *settings)
 {
@@ -76,9 +87,10 @@ int robotcar_control_service_update_from_encoders(
 				    ROBOTCAR_PID_OUTPUT_LIMIT_NORMAL;
 
 	for (size_t i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
-		const float pwm = robotcar_pid_incremental_update(
+		float pwm = robotcar_pid_incremental_update(
 			&service->motor_pid[i], service->wheel_speed[i], limit);
 
+		pwm = clamp_to_target_direction(pwm, service->wheel_target[i]);
 		service->pwm_output[i] = (int16_t)pwm;
 		pwm_output[i] = service->pwm_output[i];
 	}
