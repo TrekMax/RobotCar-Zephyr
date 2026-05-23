@@ -18,6 +18,8 @@ MAX_PAYLOAD = 24
 
 FUNC_AUTO_REPORT = 0x01
 FUNC_BEEP = 0x02
+FUNC_RGB = 0x05
+FUNC_RGB_EFFECT = 0x06
 FUNC_REPORT_SPEED = 0x0A
 FUNC_REPORT_MPU_RAW = 0x0B
 FUNC_REPORT_IMU_ATT = 0x0C
@@ -168,6 +170,30 @@ def build_pid(
     return pack_frame(function, bytes(payload))
 
 
+def build_rgb(index: int, red: int, green: int, blue: int) -> bytes:
+    if (index != 0xFF) and not (0 <= index < 14):
+        raise ProtocolError("rgb index must be 0..13 or 0xff")
+    payload = bytes(
+        [
+            index & 0xFF,
+            _u8(red, "red"),
+            _u8(green, "green"),
+            _u8(blue, "blue"),
+        ]
+    )
+    return pack_frame(FUNC_RGB, payload)
+
+
+def build_rgb_effect(effect: int, speed: int, color: int = 0) -> bytes:
+    if not 0 <= effect <= 6:
+        raise ProtocolError("rgb effect must be in [0, 6]")
+    if not 1 <= speed <= 10:
+        raise ProtocolError("rgb speed must be in [1, 10]")
+    if not 0 <= color <= 6:
+        raise ProtocolError("rgb color must be in [0, 6]")
+    return pack_frame(FUNC_RGB_EFFECT, bytes([effect, speed, color]))
+
+
 def decode_reply(frame: bytes) -> dict[str, object]:
     _validate_frame(frame, expected_device_id=PTO_REPLY_ID)
     function = frame[3]
@@ -307,6 +333,12 @@ def _int8(value: int) -> int:
     return value & 0xFF
 
 
+def _u8(value: int, name: str) -> int:
+    if value < 0 or value > 255:
+        raise ProtocolError(f"{name} must be in [0, 255]")
+    return value
+
+
 def _encode_pid_gain(value: float) -> int:
     if not math.isfinite(value) or value < 0.0 or value > 10.0:
         raise ProtocolError("pid gain must be in [0, 10]")
@@ -315,6 +347,15 @@ def _encode_pid_gain(value: float) -> int:
 
 def _parse_int(text: str) -> int:
     return int(text, 0)
+
+
+def _parse_rgb_index(text: str) -> int:
+    if text.lower() == "all":
+        return 0xFF
+    value = _parse_int(text)
+    if (value == 0xFF) or (0 <= value < 14):
+        return value
+    raise argparse.ArgumentTypeError("rgb index must be 0..13, 0xff, or all")
 
 
 def _open_serial(port: str, baudrate: int, timeout: float):
@@ -546,6 +587,18 @@ def _command_beep(args: argparse.Namespace) -> int:
     return _send_and_optionally_wait(args, pack_frame(FUNC_BEEP, args.ms.to_bytes(2, "little")))
 
 
+def _command_rgb(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_rgb(args.index, args.red, args.green, args.blue)
+    )
+
+
+def _command_rgb_effect(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(
+        args, build_rgb_effect(args.effect, args.speed, args.color)
+    )
+
+
 def _command_request(args: argparse.Namespace) -> int:
     args.wait = True
     return _send_and_optionally_wait(
@@ -704,6 +757,19 @@ def build_parser() -> argparse.ArgumentParser:
     beep = sub.add_parser("beep")
     beep.add_argument("--ms", type=int, required=True)
     beep.set_defaults(func=_command_beep)
+
+    rgb = sub.add_parser("rgb")
+    rgb.add_argument("--index", type=_parse_rgb_index, required=True)
+    rgb.add_argument("--red", type=int, required=True)
+    rgb.add_argument("--green", type=int, required=True)
+    rgb.add_argument("--blue", type=int, required=True)
+    rgb.set_defaults(func=_command_rgb)
+
+    rgb_effect = sub.add_parser("rgb-effect")
+    rgb_effect.add_argument("--effect", type=int, required=True)
+    rgb_effect.add_argument("--speed", type=int, required=True)
+    rgb_effect.add_argument("--color", type=int, default=0)
+    rgb_effect.set_defaults(func=_command_rgb_effect)
 
     request = sub.add_parser("request")
     request.add_argument("--func", dest="request_func", type=_parse_int, required=True)
