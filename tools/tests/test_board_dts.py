@@ -87,6 +87,15 @@ class BoardDevicetreeTest(unittest.TestCase):
     def test_adc_driver_is_enabled(self):
         self.assertIn("CONFIG_ADC=y", PRJ_CONF.read_text(encoding="utf-8"))
 
+    def test_beeper_uses_pc5_active_high_gpio(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"beeper\s*=\s*&beeper;")
+
+        match = re.search(r"beeper:\s*beeper\s*\{(?P<body>.*?)\n\t\t};", self.text, re.S)
+        self.assertIsNotNone(match, "missing beeper GPIO node")
+        self.assertIn("gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;", match.group("body"))
+
 
 if __name__ == "__main__":
     unittest.main()

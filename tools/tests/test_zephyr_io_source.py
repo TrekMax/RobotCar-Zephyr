@@ -8,6 +8,8 @@ HEADER = ROOT / "src" / "robotcar_zephyr_io.h"
 MAIN = ROOT / "src" / "main.c"
 BATTERY_SOURCE = ROOT / "src" / "robotcar_battery_adc.c"
 BATTERY_HEADER = ROOT / "src" / "robotcar_battery_adc.h"
+BEEP_SOURCE = ROOT / "src" / "robotcar_beep.c"
+BEEP_HEADER = ROOT / "src" / "robotcar_beep.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -67,6 +69,24 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("adc_channel_setup_dt", source)
         self.assertIn("adc_read_dt", source)
         self.assertIn("robotcar_battery_adc_raw_to_z10", source)
+
+    def test_beep_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(BEEP_SOURCE.exists())
+        self.assertTrue(BEEP_HEADER.exists())
+        self.assertIn("app/core/beep.c", cmake)
+        self.assertIn("src/robotcar_beep.c", cmake)
+
+    def test_beep_command_and_tick_drive_gpio_adapter(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar/beep.h", source)
+        self.assertIn("robotcar_zephyr_beep_init", source)
+        self.assertIn("robotcar_beep_set", source)
+        self.assertIn("robotcar_beep_tick_10ms", source)
+        self.assertIn("robotcar_zephyr_beep_set", source)
+        self.assertIn("robotcar_beep_is_on", source)
 
 
 if __name__ == "__main__":
