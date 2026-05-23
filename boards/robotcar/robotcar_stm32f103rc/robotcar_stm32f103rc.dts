@@ -31,6 +31,11 @@
 			gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>;
 			label = "System LED";
 		};
+
+		beeper: beeper {
+			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
+			label = "Beeper";
+		};
 	};
 
 	gpio_keys {
@@ -70,6 +75,7 @@
 		encoder-m3 = &qdec5;
 		encoder-m4 = &qdec3;
 		battery-adc = &battery_adc;
+		beeper = &beeper;
 		watchdog0 = &iwdg;
 	};
 
