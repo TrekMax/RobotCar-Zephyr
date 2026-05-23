@@ -205,6 +205,28 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_CHARACTER_FRAMEBUFFER=y", prj_conf)
         self.assertIn("CONFIG_HEAP_MEM_POOL_SIZE=1024", prj_conf)
 
+    def test_flash_tail_is_reserved_for_nvs_settings(self):
+        chosen_body = re.search(r"chosen\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(chosen_body)
+
+        self.assertIn("zephyr,code-partition = &code_partition;", chosen_body.group("body"))
+        self.assertIn("&flash0 {", self.text)
+        self.assertIn('compatible = "fixed-partitions";', self.text)
+        self.assertIn("code_partition: partition@0", self.text)
+        self.assertIn('label = "image-0";', self.text)
+        self.assertIn("reg = <0x00000000 0x0003e800>;", self.text)
+        self.assertIn("storage_partition: partition@3e800", self.text)
+        self.assertIn('label = "storage";', self.text)
+        self.assertIn("reg = <0x0003e800 0x00001800>;", self.text)
+
+    def test_nvs_flash_driver_options_are_enabled(self):
+        prj_conf = PRJ_CONF.read_text(encoding="utf-8")
+
+        self.assertIn("CONFIG_FLASH=y", prj_conf)
+        self.assertIn("CONFIG_FLASH_MAP=y", prj_conf)
+        self.assertIn("CONFIG_NVS=y", prj_conf)
+        self.assertIn("CONFIG_MPU_ALLOW_FLASH_WRITE=y", prj_conf)
+
 
 if __name__ == "__main__":
     unittest.main()

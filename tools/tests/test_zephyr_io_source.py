@@ -21,6 +21,8 @@ OLED_SOURCE = ROOT / "src" / "robotcar_oled.c"
 OLED_HEADER = ROOT / "src" / "robotcar_oled.h"
 ICM20948_SOURCE = ROOT / "src" / "robotcar_icm20948.c"
 ICM20948_HEADER = ROOT / "src" / "robotcar_icm20948.h"
+SETTINGS_STORAGE_SOURCE = ROOT / "src" / "robotcar_settings_storage.c"
+SETTINGS_STORAGE_HEADER = ROOT / "src" / "robotcar_settings_storage.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -34,6 +36,47 @@ class ZephyrIoSourceTest(unittest.TestCase):
             header,
         )
         self.assertIn("robotcar_zephyr_io_tick_10ms(&command_service.settings)", main)
+
+    def test_settings_storage_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(SETTINGS_STORAGE_SOURCE.exists())
+        self.assertTrue(SETTINGS_STORAGE_HEADER.exists())
+        source = SETTINGS_STORAGE_SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("src/robotcar_settings_storage.c", cmake)
+        self.assertIn("<zephyr/kvss/nvs.h>", source)
+        self.assertIn("nvs_mount", source)
+        self.assertIn("nvs_read", source)
+        self.assertIn("nvs_write", source)
+        self.assertIn("nvs_delete", source)
+        self.assertIn("robotcar_settings_sanitize", source)
+
+    def test_main_loads_persisted_settings_before_services_start(self):
+        main = MAIN.read_text(encoding="utf-8")
+
+        self.assertIn('"robotcar_settings_storage.h"', main)
+        self.assertIn("struct robotcar_settings initial_settings", main)
+        self.assertIn("robotcar_zephyr_settings_load(&initial_settings)", main)
+        self.assertIn("robotcar_zephyr_io_init(&io, &initial_settings)", main)
+        self.assertIn(
+            "robotcar_command_service_init(&command_service, &initial_settings, &io)",
+            main,
+        )
+
+    def test_io_init_uses_initial_settings_and_persists_callbacks(self):
+        header = HEADER.read_text(encoding="utf-8")
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn(
+            "void robotcar_zephyr_io_init(struct robotcar_command_io *io, "
+            "const struct robotcar_settings *initial_settings);",
+            header,
+        )
+        self.assertIn("robotcar_settings_sanitize(&io_state.active_settings)", source)
+        self.assertIn("io_state.auto_report = io_state.active_settings.auto_report", source)
+        self.assertIn("robotcar_zephyr_settings_save(settings)", source)
+        self.assertIn("robotcar_zephyr_settings_reset()", source)
 
     def test_tick_updates_encoder_and_speed_reports(self):
         source = SOURCE.read_text(encoding="utf-8")
