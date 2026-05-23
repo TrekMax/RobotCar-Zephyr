@@ -17,6 +17,7 @@ ZTEST(control_service, test_init_uses_settings_pid_gains)
 	zassert_within(service.motor_pid[0].kp, 1.2f, EPSILON);
 	zassert_within(service.motor_pid[3].ki, ROBOTCAR_PID_SUNRISE_KI,
 		       EPSILON);
+	zassert_within(service.yaw_pid.kp, settings.yaw_pid.kp, EPSILON);
 }
 
 ZTEST(control_service, test_set_motion_updates_wheel_targets)
@@ -87,6 +88,65 @@ ZTEST(control_service, test_sunrise_pid_output_uses_smaller_limit)
 								 100.0f, pwm));
 
 	zassert_equal(pwm[0], (int16_t)ROBOTCAR_PID_OUTPUT_LIMIT_SUNRISE);
+}
+
+ZTEST(control_service, test_yaw_adjust_offsets_mecanum_wheel_targets)
+{
+	struct robotcar_settings settings;
+	struct robotcar_control_service service;
+
+	robotcar_settings_defaults(&settings);
+	settings.yaw_pid = (struct robotcar_pid_gains){ .kp = 1.0f };
+	robotcar_control_service_init(&service, &settings);
+	zassert_ok(robotcar_control_service_set_motion(
+		&service, (struct robotcar_motion_command){ .vx = 500 }));
+	zassert_ok(robotcar_control_service_set_yaw_adjust(&service, true, 0.0f));
+	zassert_ok(robotcar_control_service_update_yaw_adjust(&service, 0.1f));
+
+	zassert_within(service.wheel_target[0], 550.0f, EPSILON);
+	zassert_within(service.wheel_target[1], 550.0f, EPSILON);
+	zassert_within(service.wheel_target[2], 450.0f, EPSILON);
+	zassert_within(service.wheel_target[3], 450.0f, EPSILON);
+}
+
+ZTEST(control_service, test_yaw_adjust_clamps_output)
+{
+	struct robotcar_settings settings;
+	struct robotcar_control_service service;
+
+	robotcar_settings_defaults(&settings);
+	settings.yaw_pid = (struct robotcar_pid_gains){ .kp = 10.0f };
+	robotcar_control_service_init(&service, &settings);
+	zassert_ok(robotcar_control_service_set_motion(
+		&service, (struct robotcar_motion_command){ .vx = 600 }));
+	zassert_ok(robotcar_control_service_set_yaw_adjust(&service, true, 0.0f));
+	zassert_ok(robotcar_control_service_update_yaw_adjust(&service, 1.0f));
+
+	zassert_within(service.wheel_target[0], 914.159f, 0.01f);
+	zassert_within(service.wheel_target[2], 285.841f, 0.01f);
+}
+
+ZTEST(control_service, test_yaw_adjust_is_disabled_for_spin_and_ackerman)
+{
+	struct robotcar_settings settings;
+	struct robotcar_control_service service;
+
+	robotcar_settings_defaults(&settings);
+	settings.yaw_pid = (struct robotcar_pid_gains){ .kp = 1.0f };
+	robotcar_control_service_init(&service, &settings);
+	zassert_ok(robotcar_control_service_set_motion(
+		&service, (struct robotcar_motion_command){ .vz = 1000 }));
+	zassert_ok(robotcar_control_service_set_yaw_adjust(&service, true, 0.0f));
+	zassert_equal(robotcar_control_service_update_yaw_adjust(&service, 0.1f),
+		      -1);
+
+	settings.car_type = ROBOTCAR_CAR_ACKERMAN;
+	robotcar_control_service_init(&service, &settings);
+	zassert_ok(robotcar_control_service_set_motion(
+		&service, (struct robotcar_motion_command){ .vx = 500 }));
+	zassert_ok(robotcar_control_service_set_yaw_adjust(&service, true, 0.0f));
+	zassert_equal(robotcar_control_service_update_yaw_adjust(&service, 0.1f),
+		      -1);
 }
 
 ZTEST_SUITE(control_service, NULL, NULL, NULL, NULL, NULL);

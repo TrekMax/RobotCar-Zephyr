@@ -141,6 +141,15 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_control_service_update_from_encoders", source)
         self.assertIn("robotcar_motor_pwm_apply_dead_zone", source)
 
+    def test_yaw_adjust_is_connected_to_control_service(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("yaw_adjust", source)
+        self.assertIn("robotcar_control_service_set_yaw_adjust", source)
+        self.assertIn("robotcar_control_service_update_yaw_adjust", source)
+        self.assertIn("attitude.yaw_z10000", source)
+        self.assertNotIn("ARG_UNUSED(yaw_adjust)", source)
+
     def test_tick_applies_motion_safety_watchdog(self):
         source = SOURCE.read_text(encoding="utf-8")
 
