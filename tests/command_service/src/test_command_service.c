@@ -29,6 +29,9 @@ struct fake_io {
 	bool reset_flash;
 	uint8_t test_mode;
 	bool clear_yaw;
+	uint8_t ackerman_default_angle;
+	int8_t ackerman_steering_angle;
+	bool ackerman_with_car;
 	uint8_t bus_packet[ROBOTCAR_BUS_SERVO_SYNC_PACKET_SIZE];
 	size_t bus_len;
 };
@@ -124,6 +127,19 @@ static void fake_clear_yaw(void *user)
 	((struct fake_io *)user)->clear_yaw = true;
 }
 
+static void fake_ackerman_default_angle(void *user, uint8_t angle)
+{
+	((struct fake_io *)user)->ackerman_default_angle = angle;
+}
+
+static void fake_ackerman_steering(void *user, int8_t angle, bool with_car)
+{
+	struct fake_io *fake = user;
+
+	fake->ackerman_steering_angle = angle;
+	fake->ackerman_with_car = with_car;
+}
+
 static int fake_bus_send(void *user, const uint8_t *data, size_t len)
 {
 	struct fake_io *fake = user;
@@ -158,6 +174,8 @@ static void setup_service(struct robotcar_command_service *service,
 		.reset_flash = fake_reset_flash,
 		.set_test_mode = fake_test_mode,
 		.clear_yaw = fake_clear_yaw,
+		.set_ackerman_default_angle = fake_ackerman_default_angle,
+		.set_ackerman_steering = fake_ackerman_steering,
 		.send_bus_servo = fake_bus_send,
 		.save_settings = fake_save,
 	};
@@ -225,6 +243,69 @@ ZTEST(command_service, test_pwm_servo_commands_use_legacy_one_based_ids)
 	zassert_equal(robotcar_command_service_handle_frame(&service, &all),
 		      ROBOTCAR_COMMAND_OK);
 	zassert_mem_equal(fake.pwm_servo_all, all.payload, 4);
+}
+
+ZTEST(command_service, test_ackerman_default_angle_updates_and_saves)
+{
+	struct robotcar_command_service service;
+	struct fake_io fake;
+	const struct robotcar_frame frame = {
+		.function = ROBOTCAR_FUNC_AKM_DEF_ANGLE,
+		.payload_len = 3,
+		.payload = {1, 100, ROBOTCAR_SAVE_VERIFY},
+	};
+
+	setup_service(&service, &fake);
+	zassert_equal(robotcar_command_service_handle_frame(&service, &frame),
+		      ROBOTCAR_COMMAND_OK);
+	zassert_equal(service.settings.ackerman_default_angle, 100);
+	zassert_equal(fake.ackerman_default_angle, 100);
+	zassert_true(fake.saved);
+}
+
+ZTEST(command_service, test_ackerman_default_angle_rejects_invalid_angle)
+{
+	struct robotcar_command_service service;
+	struct fake_io fake;
+	const struct robotcar_frame frame = {
+		.function = ROBOTCAR_FUNC_AKM_DEF_ANGLE,
+		.payload_len = 3,
+		.payload = {1, 181, 0},
+	};
+
+	setup_service(&service, &fake);
+	zassert_equal(robotcar_command_service_handle_frame(&service, &frame),
+		      ROBOTCAR_COMMAND_BAD_PAYLOAD);
+	zassert_equal(service.settings.ackerman_default_angle,
+		      ROBOTCAR_ACKERMAN_DEFAULT_ANGLE);
+	zassert_equal(fake.ackerman_default_angle, 0);
+}
+
+ZTEST(command_service, test_ackerman_steering_dispatches_legacy_ids)
+{
+	struct robotcar_command_service service;
+	struct fake_io fake;
+	const struct robotcar_frame steer_only = {
+		.function = ROBOTCAR_FUNC_AKM_STEER_ANGLE,
+		.payload_len = 2,
+		.payload = {1, (uint8_t)-30},
+	};
+	const struct robotcar_frame steer_with_car = {
+		.function = ROBOTCAR_FUNC_AKM_STEER_ANGLE,
+		.payload_len = 2,
+		.payload = {0x81, 25},
+	};
+
+	setup_service(&service, &fake);
+	zassert_equal(robotcar_command_service_handle_frame(&service, &steer_only),
+		      ROBOTCAR_COMMAND_OK);
+	zassert_equal(fake.ackerman_steering_angle, -30);
+	zassert_false(fake.ackerman_with_car);
+
+	zassert_equal(robotcar_command_service_handle_frame(&service, &steer_with_car),
+		      ROBOTCAR_COMMAND_OK);
+	zassert_equal(fake.ackerman_steering_angle, 25);
+	zassert_true(fake.ackerman_with_car);
 }
 
 ZTEST(command_service, test_motor_command_adds_mecanum_dead_zone)

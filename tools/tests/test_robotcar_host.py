@@ -2,6 +2,8 @@ import unittest
 
 from tools.robotcar_host import (
     FUNC_AUTO_REPORT,
+    FUNC_AKM_DEF_ANGLE,
+    FUNC_AKM_STEER_ANGLE,
     FUNC_MOTOR,
     FUNC_MOTION,
     FUNC_OLED_FLAG,
@@ -24,6 +26,8 @@ from tools.robotcar_host import (
     PTO_REPLY_ID,
     FrameParser,
     ProtocolError,
+    build_ackerman_default,
+    build_ackerman_steer,
     build_motion,
     build_clear_yaw,
     build_oled_flag,
@@ -138,6 +142,25 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             build_pwm_servo_all([0, 90, 180])
 
+    def test_build_ackerman_commands_pack_legacy_payloads(self):
+        default_angle = build_ackerman_default(100, save=True)
+        steer_only = build_ackerman_steer(-30, with_car=False)
+        steer_with_car = build_ackerman_steer(25, with_car=True)
+
+        self.assertEqual(default_angle[3], FUNC_AKM_DEF_ANGLE)
+        self.assertEqual(default_angle[4:7], bytes([1, 100, 0x5F]))
+        self.assertEqual(steer_only[3], FUNC_AKM_STEER_ANGLE)
+        self.assertEqual(steer_only[4:6], bytes([1, 0xE2]))
+        self.assertEqual(steer_with_car[4:6], bytes([0x81, 25]))
+
+    def test_build_ackerman_commands_reject_invalid_values(self):
+        with self.assertRaises(ProtocolError):
+            build_ackerman_default(181)
+        with self.assertRaises(ProtocolError):
+            build_ackerman_steer(-46)
+        with self.assertRaises(ProtocolError):
+            build_ackerman_steer(46)
+
     def test_build_clear_yaw_packs_legacy_command(self):
         frame = build_clear_yaw()
 
@@ -206,6 +229,8 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         motor_pid += bytes([checksum(motor_pid[2:])])
         can_beep = bytes([0xFF, PTO_REPLY_ID, 0x04, 0x60, 0x01])
         can_beep += bytes([checksum(can_beep[2:])])
+        ackerman = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_AKM_DEF_ANGLE, 0x01, 0x64])
+        ackerman += bytes([checksum(ackerman[2:])])
 
         self.assertEqual(decode_reply(car_type)["name"], "car_type")
         self.assertEqual(decode_reply(car_type)["car_type"], 0x06)
@@ -213,6 +238,8 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(decode_reply(motor_pid)["kp"], 1.25)
         self.assertEqual(decode_reply(can_beep)["name"], "can_rx_beep")
         self.assertEqual(decode_reply(can_beep)["value"], 1)
+        self.assertEqual(decode_reply(ackerman)["name"], "ackerman_default")
+        self.assertEqual(decode_reply(ackerman)["angle"], 100)
 
     def test_decode_motor_pwm_reply(self):
         payload = b"".join(
@@ -349,6 +376,23 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertTrue(callable(all_channels.func))
         self.assertEqual(all_channels.command, "pwm-servo-all")
         self.assertEqual(all_channels.j4, 180)
+
+    def test_ackerman_parsers_register_command_handlers(self):
+        default_angle = build_parser().parse_args(
+            ["ackerman-default", "--angle", "100", "--save"]
+        )
+        steer = build_parser().parse_args(
+            ["ackerman-steer", "--angle", "-30", "--with-car"]
+        )
+
+        self.assertTrue(callable(default_angle.func))
+        self.assertEqual(default_angle.command, "ackerman-default")
+        self.assertEqual(default_angle.angle, 100)
+        self.assertTrue(default_angle.save)
+        self.assertTrue(callable(steer.func))
+        self.assertEqual(steer.command, "ackerman-steer")
+        self.assertEqual(steer.angle, -30)
+        self.assertTrue(steer.with_car)
 
     def test_pid_parser_registers_command_handler(self):
         args = build_parser().parse_args(

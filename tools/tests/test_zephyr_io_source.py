@@ -106,6 +106,18 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn(".set_pwm_servo = set_pwm_servo", source)
         self.assertIn(".set_pwm_servo_all = set_pwm_servo_all", source)
 
+    def test_io_wires_ackerman_steering_to_pwm_servo_j1(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("ackerman_steering_angle", source)
+        self.assertIn("set_ackerman_default_angle", source)
+        self.assertIn("set_ackerman_steering", source)
+        self.assertIn("ROBOTCAR_CAR_ACKERMAN", source)
+        self.assertIn("robotcar_motion_compute_wheel_speeds", source)
+        self.assertIn("robotcar_zephyr_pwm_servo_set_angle(0u, servo_angle)", source)
+        self.assertIn(".set_ackerman_default_angle = set_ackerman_default_angle", source)
+        self.assertIn(".set_ackerman_steering = set_ackerman_steering", source)
+
     def test_tick_updates_encoder_and_speed_reports(self):
         source = SOURCE.read_text(encoding="utf-8")
 
