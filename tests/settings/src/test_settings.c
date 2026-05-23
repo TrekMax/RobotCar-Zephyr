@@ -62,6 +62,17 @@ ZTEST(settings, test_apply_car_type_switches_sunrise_pid_defaults)
 	zassert_within(settings.motor_pid.kd, ROBOTCAR_PID_SUNRISE_KD, EPSILON);
 }
 
+ZTEST(settings, test_sunrise_motor_pid_uses_hardware_tuned_defaults)
+{
+	struct robotcar_settings settings;
+
+	robotcar_settings_defaults(&settings);
+
+	zassert_within(settings.motor_pid.kp, 0.8f, EPSILON);
+	zassert_within(settings.motor_pid.ki, 0.02f, EPSILON);
+	zassert_within(settings.motor_pid.kd, 0.1f, EPSILON);
+}
+
 ZTEST(settings, test_pid_gain_encoding_uses_milli_units)
 {
 	zassert_equal(robotcar_settings_encode_gain(0.8f), 800);
