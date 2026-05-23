@@ -32,6 +32,17 @@ python3 tools/robotcar_host.py stop
 
 如果系统没有 `pyserial`，需要先安装 Python 串口依赖。
 
+## PyQt6 GUI
+
+图形上位机入口：
+
+```sh
+/home/trekmax/zephyrproject/.venv/bin/python -m pip install PyQt6 pyserial
+/home/trekmax/zephyrproject/.venv/bin/python tools/robotcar_gui.py
+```
+
+GUI 会独占串口，连接后先发送停车命令，并周期读取版本、速度/电压、电机 PWM、编码器和姿态。运行 GUI 时不要并行运行 `picocom`、`monitor` 或其他串口程序。
+
 ## 硬件验收顺序
 
 串口命令必须串行执行，不能同时运行多个 monitor/request 进程：

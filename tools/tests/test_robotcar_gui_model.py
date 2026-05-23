@@ -7,6 +7,9 @@ from tools.robotcar_host import (
     FUNC_REPORT_IMU_ATT,
     FUNC_REPORT_SPEED,
     FUNC_RESET_STATE,
+    FUNC_CAR_TYPE,
+    FUNC_SET_MOTOR_PID,
+    FUNC_SET_YAW_PID,
     FUNC_VERSION,
     SAVE_VERIFY,
     checksum,
@@ -62,6 +65,9 @@ class RobotCarGuiModelTest(unittest.TestCase):
                 ("motor", FUNC_MOTOR, FUNC_MOTOR),
                 ("encoder", FUNC_REPORT_ENCODER, FUNC_REPORT_ENCODER),
                 ("attitude", FUNC_REPORT_IMU_ATT, FUNC_REPORT_IMU_ATT),
+                ("car_type", FUNC_CAR_TYPE, FUNC_CAR_TYPE),
+                ("motor_pid", FUNC_SET_MOTOR_PID, FUNC_SET_MOTOR_PID),
+                ("yaw_pid", FUNC_SET_YAW_PID, FUNC_SET_YAW_PID),
             ],
         )
 
@@ -70,10 +76,12 @@ class RobotCarGuiModelTest(unittest.TestCase):
         status.update({"name": "version", "major": 3, "minor": 5})
         status.update({"name": "speed", "vx": 10, "vy": 0, "vz": -1, "voltage_z10": 118})
         status.update({"name": "attitude", "roll": 0.1, "pitch": -0.2, "yaw": 0.3})
+        status.update({"name": "car_type", "car_type": 6})
 
         self.assertEqual(status.version, "V3.5")
         self.assertEqual(status.speed, "Vx 10  Vy 0  Vz -1  11.8 V")
         self.assertEqual(status.attitude, "roll 0.1000  pitch -0.2000  yaw 0.3000")
+        self.assertEqual(status.car_type, "6")
         self.assertEqual(format_status_value({"name": "motor_pwm", "pwm": [1, 2, 3, 4]}), "1, 2, 3, 4")
 
 

@@ -81,3 +81,14 @@ USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具�
 `speed-state` 会返回当前速度快照和电池电压，电压来自 PC4 / ADC1 IN14，单位显示为 V。
 `imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 使用轻量互补估算器返回 roll/pitch/yaw，yaw 无磁力计校正会漂移。
 `oled --flag` 页面定义：`0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
+
+### PyQt6 GUI
+
+图形上位机位于 `tools/robotcar_gui.py`，复用同一套串口协议层。依赖 PyQt6 和 pyserial：
+
+```sh
+/home/trekmax/zephyrproject/.venv/bin/python -m pip install PyQt6 pyserial
+/home/trekmax/zephyrproject/.venv/bin/python tools/robotcar_gui.py
+```
+
+GUI 默认连接 `/dev/ttyUSB0`、`115200`。连接后会先发送停车命令，并周期读取版本、速度/电压、电机 PWM、编码器和姿态；运动控制支持 `motion`、`CAR_RUN`、`yaw-adjust` 和一键停车。不要与 `picocom`、CLI `monitor` 或其他串口程序同时打开同一个端口。
