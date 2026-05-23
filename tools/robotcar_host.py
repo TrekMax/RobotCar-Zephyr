@@ -194,6 +194,12 @@ def build_rgb_effect(effect: int, speed: int, color: int = 0) -> bytes:
     return pack_frame(FUNC_RGB_EFFECT, bytes([effect, speed, color]))
 
 
+def build_oled_flag(flag: int) -> bytes:
+    if not 0 <= flag <= 4:
+        raise ProtocolError("oled flag must be in [0, 4]")
+    return pack_frame(FUNC_OLED_FLAG, bytes([flag]))
+
+
 def decode_reply(frame: bytes) -> dict[str, object]:
     _validate_frame(frame, expected_device_id=PTO_REPLY_ID)
     function = frame[3]
@@ -599,6 +605,10 @@ def _command_rgb_effect(args: argparse.Namespace) -> int:
     )
 
 
+def _command_oled(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(args, build_oled_flag(args.flag))
+
+
 def _command_request(args: argparse.Namespace) -> int:
     args.wait = True
     return _send_and_optionally_wait(
@@ -770,6 +780,10 @@ def build_parser() -> argparse.ArgumentParser:
     rgb_effect.add_argument("--speed", type=int, required=True)
     rgb_effect.add_argument("--color", type=int, default=0)
     rgb_effect.set_defaults(func=_command_rgb_effect)
+
+    oled = sub.add_parser("oled")
+    oled.add_argument("--flag", type=int, required=True)
+    oled.set_defaults(func=_command_oled)
 
     request = sub.add_parser("request")
     request.add_argument("--func", dest="request_func", type=_parse_int, required=True)
