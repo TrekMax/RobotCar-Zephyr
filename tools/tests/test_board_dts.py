@@ -35,6 +35,14 @@ class BoardDevicetreeTest(unittest.TestCase):
 
         self.assertIn('swj-cfg = "jtag-disable";', pinctrl_body)
 
+    def test_key1_uses_pd2_active_low_pullup(self):
+        key_match = re.search(r"key1:\s*key1\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(key_match)
+        self.assertIn(
+            "gpios = <&gpiod 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;",
+            key_match.group("body"),
+        )
+
     def test_encoder_aliases_match_motor_order(self):
         aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
         self.assertIsNotNone(aliases_body)

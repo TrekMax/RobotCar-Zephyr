@@ -10,6 +10,8 @@ BATTERY_SOURCE = ROOT / "src" / "robotcar_battery_adc.c"
 BATTERY_HEADER = ROOT / "src" / "robotcar_battery_adc.h"
 BEEP_SOURCE = ROOT / "src" / "robotcar_beep.c"
 BEEP_HEADER = ROOT / "src" / "robotcar_beep.h"
+BUTTON_SOURCE = ROOT / "src" / "robotcar_button.c"
+BUTTON_HEADER = ROOT / "src" / "robotcar_button.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -87,6 +89,26 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("robotcar_beep_tick_10ms", source)
         self.assertIn("robotcar_zephyr_beep_set", source)
         self.assertIn("robotcar_beep_is_on", source)
+
+    def test_button_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(BUTTON_SOURCE.exists())
+        self.assertTrue(BUTTON_HEADER.exists())
+        self.assertIn("app/core/button.c", cmake)
+        self.assertIn("src/robotcar_button.c", cmake)
+
+    def test_tick_polls_key1_and_handles_button_events(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar/button.h", source)
+        self.assertIn("robotcar_zephyr_button_init", source)
+        self.assertIn("robotcar_zephyr_button_is_pressed", source)
+        self.assertIn("robotcar_button_update", source)
+        self.assertIn("ROBOTCAR_BUTTON_EVENT_SHORT_PRESS", source)
+        self.assertIn("ROBOTCAR_BUTTON_EVENT_LONG_PRESS", source)
+        self.assertIn("robotcar_beep_set(&state->beep, 50u)", source)
+        self.assertIn("stop_motors(state)", source)
 
 
 if __name__ == "__main__":
