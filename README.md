@@ -50,7 +50,7 @@ python3 tools/robotcar_host.py monitor
 python3 tools/robotcar_host.py version
 python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py auto-report off
-python3 tools/robotcar_host.py pid motor --kp 0.8 --ki 0.02 --kd 0.1
+python3 tools/robotcar_host.py pid motor --kp 1.0 --ki 0.02 --kd 0.1
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
 python3 tools/robotcar_host.py motion-trace --vx 100 --vy 0 --vz 0 --duration 1.2 --interval 0.2 --output trace.csv
 python3 tools/robotcar_host.py motor --m1 0 --m2 0 --m3 0 --m4 0

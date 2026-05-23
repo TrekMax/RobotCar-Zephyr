@@ -79,5 +79,7 @@
 - 新增 `motion-trace`：单次串口会话中按间隔重复发送 `motion`，并采集 `speed-state`、`motor-state`、`encoder-state` 合并成 CSV；命令结束或异常时自动发送 `stop`。
 - 已烧录运动安全版本并复测：单次 `motion --vx 100 --vy 0 --vz 0` 后等待 0.75 s，`motor-state` 与 `speed-state` 均自动回到 0，编码器保留短运行累计值。
 - 已验证 `motion-trace --vx 100 --vy 0 --vz 0 --duration 0.8 --interval 0.2` 能连续输出 CSV，结束后 `motor-state` 和 `speed-state` 自动归零。悬空采集中存在 PID 反向修正，下一阶段需围绕该 trace 数据调小超调和耦合。
-- 已新增上位机 PID 设置命令：`pid motor --kp 0.8 --ki 0.02 --kd 0.1` 和 `pid yaw ...`，P/I/D 按协议乘 1000 后小端下发；默认不保存，只有显式 `--save` 才携带 `0x5F`。
+- 已新增上位机 PID 设置命令：`pid motor --kp 1.0 --ki 0.02 --kd 0.1` 和 `pid yaw ...`，P/I/D 按协议乘 1000 后小端下发；默认不保存，只有显式 `--save` 才携带 `0x5F`。
 - `motion-trace` 已支持 `--output`，便于保存每组 PID 调参 CSV 与后续对比。
+- 已完成悬空调参：默认 Sunrise 电机 PID 从 `1.5/0.08/0.5` 调整为 `1.0/0.02/0.1`，并限制闭环 PID 反向输出，避免小反向修正被死区补偿放大为反向 PWM。
+- 最终烧录复测：`params` 返回 `motor_pid kp=1.000 ki=0.020 kd=0.100`；`motion-trace --vx 100 --vy 0 --vz 0 --duration 1.2 --interval 0.2` 无负向 PWM，结束后 `motor-state` 为 `[0, 0, 0, 0]`。CSV 记录见 `docs/validation/`。
