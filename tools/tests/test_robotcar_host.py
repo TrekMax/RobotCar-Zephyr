@@ -4,6 +4,8 @@ from tools.robotcar_host import (
     FUNC_AUTO_REPORT,
     FUNC_MOTOR,
     FUNC_MOTION,
+    FUNC_RGB,
+    FUNC_RGB_EFFECT,
     FUNC_REPORT_ENCODER,
     FUNC_REPORT_SPEED,
     FUNC_REQUEST_DATA,
@@ -17,6 +19,8 @@ from tools.robotcar_host import (
     ProtocolError,
     build_motion,
     build_pid,
+    build_rgb,
+    build_rgb_effect,
     build_parser,
     checksum,
     decode_reply,
@@ -67,6 +71,28 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         with self.assertRaises(ProtocolError):
             build_pid(FUNC_SET_MOTOR_PID, kp=0.0, ki=11.0, kd=0.0)
+
+    def test_build_rgb_packs_index_and_color_bytes(self):
+        frame = build_rgb(0xFF, red=10, green=20, blue=30)
+
+        self.assertEqual(frame[3], FUNC_RGB)
+        self.assertEqual(frame[4:8], bytes([0xFF, 10, 20, 30]))
+
+    def test_build_rgb_effect_packs_effect_speed_and_color(self):
+        frame = build_rgb_effect(effect=3, speed=5, color=1)
+
+        self.assertEqual(frame[3], FUNC_RGB_EFFECT)
+        self.assertEqual(frame[4:7], bytes([3, 5, 1]))
+
+    def test_build_rgb_rejects_invalid_values(self):
+        with self.assertRaises(ProtocolError):
+            build_rgb(14, red=0, green=0, blue=0)
+        with self.assertRaises(ProtocolError):
+            build_rgb(0, red=256, green=0, blue=0)
+        with self.assertRaises(ProtocolError):
+            build_rgb_effect(effect=7, speed=5, color=0)
+        with self.assertRaises(ProtocolError):
+            build_rgb_effect(effect=1, speed=0, color=0)
 
     def test_parser_handles_noise_and_fragmented_reply(self):
         reply = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_VERSION, 0x03, 0x05])
@@ -209,6 +235,20 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(args.duration, 1.5)
         self.assertEqual(args.interval, 0.2)
         self.assertEqual(args.output, "trace.csv")
+
+    def test_rgb_parsers_register_command_handlers(self):
+        rgb = build_parser().parse_args(
+            ["rgb", "--index", "all", "--red", "10", "--green", "20", "--blue", "30"]
+        )
+        effect = build_parser().parse_args(
+            ["rgb-effect", "--effect", "3", "--speed", "5", "--color", "1"]
+        )
+
+        self.assertTrue(callable(rgb.func))
+        self.assertEqual(rgb.index, 0xFF)
+        self.assertEqual(rgb.green, 20)
+        self.assertTrue(callable(effect.func))
+        self.assertEqual(effect.command, "rgb-effect")
 
     def test_pid_parser_registers_command_handler(self):
         args = build_parser().parse_args(
