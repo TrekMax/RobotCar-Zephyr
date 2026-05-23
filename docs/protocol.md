@@ -87,6 +87,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - 运动：`FF FC 0A 12 flag Vx_L Vx_H Vy_L Vy_H Vz_L Vz_H checksum`，`Vx/Vy/Vz` 为 16 位小端有符号目标速度，`flag bit7` 表示启用偏航修正。
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
 - OLED 页面：`FF FC 04 70 flag checksum`，`flag=0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
+- 清零偏航：`FF FC 04 A2 01 checksum`，重置 Zephyr 姿态估算器和姿态快照，不重置 IMU raw 数据。
 
 ## 请求数据
 

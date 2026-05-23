@@ -52,6 +52,7 @@ python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py speed-state
 python3 tools/robotcar_host.py imu-state
 python3 tools/robotcar_host.py attitude-state
+python3 tools/robotcar_host.py clear-yaw
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py beep --ms 100
 python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
