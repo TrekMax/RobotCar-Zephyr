@@ -118,6 +118,13 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn(".set_ackerman_default_angle = set_ackerman_default_angle", source)
         self.assertIn(".set_ackerman_steering = set_ackerman_steering", source)
 
+    def test_io_maps_car_run_to_motion_control(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar_motion_command_from_state", source)
+        self.assertIn("set_motion(state, command, yaw_adjust)", source)
+        self.assertNotIn('ARG_UNUSED(user);\n\tprintk("car run state=%u speed=%u yaw=%d', source)
+
     def test_tick_updates_encoder_and_speed_reports(self):
         source = SOURCE.read_text(encoding="utf-8")
 

@@ -4,6 +4,7 @@ from tools.robotcar_host import (
     FUNC_AUTO_REPORT,
     FUNC_AKM_DEF_ANGLE,
     FUNC_AKM_STEER_ANGLE,
+    FUNC_CAR_RUN,
     FUNC_MOTOR,
     FUNC_MOTION,
     FUNC_OLED_FLAG,
@@ -28,8 +29,9 @@ from tools.robotcar_host import (
     ProtocolError,
     build_ackerman_default,
     build_ackerman_steer,
-    build_motion,
+    build_car_run,
     build_clear_yaw,
+    build_motion,
     build_oled_flag,
     build_pid,
     build_pwm_servo,
@@ -160,6 +162,22 @@ class RobotCarHostProtocolTest(unittest.TestCase):
             build_ackerman_steer(-46)
         with self.assertRaises(ProtocolError):
             build_ackerman_steer(46)
+
+    def test_build_car_run_packs_legacy_state_speed(self):
+        frame = build_car_run("run", 123, yaw_adjust=True)
+
+        self.assertEqual(frame[3], FUNC_CAR_RUN)
+        self.assertEqual(frame[4], 0x80)
+        self.assertEqual(frame[5], 1)
+        self.assertEqual(frame[6:8], (123).to_bytes(2, "little"))
+
+    def test_build_car_run_rejects_invalid_values(self):
+        with self.assertRaises(ProtocolError):
+            build_car_run("invalid", 10)
+        with self.assertRaises(ProtocolError):
+            build_car_run("run", -1)
+        with self.assertRaises(ProtocolError):
+            build_car_run("run", 0x10000)
 
     def test_build_clear_yaw_packs_legacy_command(self):
         frame = build_clear_yaw()
@@ -393,6 +411,16 @@ class RobotCarHostProtocolTest(unittest.TestCase):
         self.assertEqual(steer.command, "ackerman-steer")
         self.assertEqual(steer.angle, -30)
         self.assertTrue(steer.with_car)
+
+    def test_car_run_parser_registers_command_handler(self):
+        args = build_parser().parse_args(
+            ["car-run", "run", "--speed", "50", "--yaw-adjust"]
+        )
+
+        self.assertEqual(args.func.__name__, "_command_car_run")
+        self.assertEqual(args.state, "run")
+        self.assertEqual(args.speed, 50)
+        self.assertTrue(args.yaw_adjust)
 
     def test_pid_parser_registers_command_handler(self):
         args = build_parser().parse_args(

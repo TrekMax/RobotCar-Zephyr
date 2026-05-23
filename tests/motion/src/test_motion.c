@@ -78,6 +78,94 @@ ZTEST(motion, test_ackerman_direct_steer_sets_rear_wheel_speeds)
 	zassert_true(output.wheel[1] < output.wheel[3]);
 }
 
+ZTEST(motion, test_car_run_state_maps_sunrise_legacy_speed)
+{
+	struct robotcar_motion_command command;
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_RUN, 42u, &command));
+	zassert_equal(command.vx, 420);
+	zassert_equal(command.vy, 0);
+	zassert_equal(command.vz, 0);
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_LEFT, 50u, &command));
+	zassert_equal(command.vx, 0);
+	zassert_equal(command.vy, 500);
+	zassert_equal(command.vz, 0);
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_SPIN_LEFT, 20u, &command));
+	zassert_equal(command.vx, 0);
+	zassert_equal(command.vy, 0);
+	zassert_equal(command.vz, 1000);
+}
+
+ZTEST(motion, test_car_run_state_maps_fourwheel_turning)
+{
+	struct robotcar_motion_command command;
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_FOURWHEEL, ROBOTCAR_MOTION_LEFT, 40u, &command));
+	zassert_equal(command.vx, 200);
+	zassert_equal(command.vy, 0);
+	zassert_equal(command.vz, 800);
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_FOURWHEEL, ROBOTCAR_MOTION_RIGHT, 40u, &command));
+	zassert_equal(command.vx, 200);
+	zassert_equal(command.vy, 0);
+	zassert_equal(command.vz, -800);
+}
+
+ZTEST(motion, test_car_run_state_maps_ackerman_steering)
+{
+	struct robotcar_motion_command command;
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_ACKERMAN, ROBOTCAR_MOTION_RUN, 30u, &command));
+	zassert_equal(command.vx, 300);
+	zassert_equal(command.vy, ROBOTCAR_ACKERMAN_KEEP_STEER);
+	zassert_equal(command.vz, 0);
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_ACKERMAN, ROBOTCAR_MOTION_LEFT, 30u, &command));
+	zassert_equal(command.vx, 300);
+	zassert_equal(command.vy, 25);
+	zassert_equal(command.vz, 0);
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_ACKERMAN, ROBOTCAR_MOTION_SPIN_RIGHT, 30u,
+		&command));
+	zassert_equal(command.vx, 300);
+	zassert_equal(command.vy, -45);
+	zassert_equal(command.vz, 0);
+}
+
+ZTEST(motion, test_car_run_state_rejects_unknowns_and_stops)
+{
+	struct robotcar_motion_command command = { .vx = 1, .vy = 2, .vz = 3 };
+
+	zassert_ok(robotcar_motion_command_from_state(
+		ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_BRAKE, 99u, &command));
+	zassert_equal(command.vx, 0);
+	zassert_equal(command.vy, 0);
+	zassert_equal(command.vz, 0);
+
+	zassert_equal(robotcar_motion_command_from_state(
+			      ROBOTCAR_CAR_TYPE_NONE, ROBOTCAR_MOTION_RUN, 10u,
+			      &command),
+		      -1);
+	zassert_equal(robotcar_motion_command_from_state(
+			      ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_MAX_STATE,
+			      10u, &command),
+		      -1);
+	zassert_equal(robotcar_motion_command_from_state(
+			      ROBOTCAR_CAR_SUNRISE, ROBOTCAR_MOTION_RUN, 10u,
+			      NULL),
+		      -1);
+}
+
 ZTEST(motion, test_odometry_inverse_for_mecanum)
 {
 	struct robotcar_motion_odometry odometry;
