@@ -35,6 +35,7 @@ FUNC_REQUEST_DATA = 0x50
 FUNC_VERSION = 0x51
 FUNC_CAN_RX_BEEP = 0x60
 FUNC_OLED_FLAG = 0x70
+FUNC_RESET_FLASH = 0xA0
 FUNC_TEST_MODE = 0xA1
 FUNC_TEST_CLEAR_YAW = 0xA2
 
@@ -203,6 +204,10 @@ def build_oled_flag(flag: int) -> bytes:
 
 def build_clear_yaw() -> bytes:
     return pack_frame(FUNC_TEST_CLEAR_YAW, bytes([1]))
+
+
+def build_reset_flash() -> bytes:
+    return pack_frame(FUNC_RESET_FLASH, bytes([SAVE_VERIFY]))
 
 
 def decode_reply(frame: bytes) -> dict[str, object]:
@@ -670,6 +675,10 @@ def _command_clear_yaw(args: argparse.Namespace) -> int:
     return _send_and_optionally_wait(args, build_clear_yaw())
 
 
+def _command_reset_flash(args: argparse.Namespace) -> int:
+    return _send_and_optionally_wait(args, build_reset_flash())
+
+
 def _command_motion_trace(args: argparse.Namespace) -> int:
     if args.duration <= 0.0:
         raise SystemExit("--duration must be > 0")
@@ -786,6 +795,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     clear_yaw = sub.add_parser("clear-yaw")
     clear_yaw.set_defaults(func=_command_clear_yaw)
+
+    reset_flash = sub.add_parser("reset-flash")
+    reset_flash.set_defaults(func=_command_reset_flash)
 
     trace = sub.add_parser("motion-trace")
     trace.add_argument("--vx", type=int, required=True)

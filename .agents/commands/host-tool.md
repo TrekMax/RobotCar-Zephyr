@@ -18,6 +18,7 @@ python3 tools/robotcar_host.py status
 python3 tools/robotcar_host.py imu-state
 python3 tools/robotcar_host.py attitude-state
 python3 tools/robotcar_host.py clear-yaw
+python3 tools/robotcar_host.py reset-flash
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
 python3 tools/robotcar_host.py oled --flag 2
@@ -37,6 +38,7 @@ python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 params
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 imu-state
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 attitude-state
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 clear-yaw
+python3 tools/robotcar_host.py --port /dev/ttyUSB0 reset-flash
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 motion --vx 123 --vy -45 --vz 67
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 --timeout 2 request --func 0x0a
 python3 tools/robotcar_host.py --port /dev/ttyUSB0 motor --m1 0 --m2 0 --m3 0 --m4 0
