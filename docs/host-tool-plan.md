@@ -14,6 +14,7 @@
 - `auto-report on|off`：开关自动上报，可选保存。
 - `motion --vx --vy --vz`：发送 `FUNC_MOTION` 控制命令。
 - `pid motor|yaw --kp --ki --kd`：设置运行时电机或偏航 PID，确认稳定后可加 `--save` 持久化。
+- `reset-flash`：发送 `FUNC_RESET_FLASH` 和 `SAVE_VERIFY=0x5F`，删除固件中持久化保存的设置。
 - `motor --m1 --m2 --m3 --m4`：发送四路开环电机百分比。
 - `motor-state`：读取固件当前四路 PWM 命令，排查上位机命令链路。
 - `encoder-state`：读取四路编码器累计计数。
