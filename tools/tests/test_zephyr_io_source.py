@@ -18,6 +18,8 @@ RGB_STRIP_SOURCE = ROOT / "src" / "robotcar_rgb_strip.c"
 RGB_STRIP_HEADER = ROOT / "src" / "robotcar_rgb_strip.h"
 OLED_SOURCE = ROOT / "src" / "robotcar_oled.c"
 OLED_HEADER = ROOT / "src" / "robotcar_oled.h"
+ICM20948_SOURCE = ROOT / "src" / "robotcar_icm20948.c"
+ICM20948_HEADER = ROOT / "src" / "robotcar_icm20948.h"
 CMAKE = ROOT / "CMakeLists.txt"
 
 
@@ -171,6 +173,25 @@ class ZephyrIoSourceTest(unittest.TestCase):
         self.assertIn("ROBOTCAR_OLED_EVENT_CLEAR", source)
         self.assertIn("ROBOTCAR_OLED_EVENT_REFRESH", source)
         self.assertIn("robotcar_zephyr_oled_show_page", source)
+
+    def test_icm20948_adapter_files_are_part_of_firmware_build(self):
+        cmake = CMAKE.read_text(encoding="utf-8")
+
+        self.assertTrue(ICM20948_SOURCE.exists())
+        self.assertTrue(ICM20948_HEADER.exists())
+        self.assertIn("app/core/imu.c", cmake)
+        self.assertIn("src/robotcar_icm20948.c", cmake)
+
+    def test_tick_samples_icm20948_into_report_snapshot(self):
+        source = SOURCE.read_text(encoding="utf-8")
+
+        self.assertIn("robotcar/imu.h", source)
+        self.assertIn("robotcar_icm20948.h", source)
+        self.assertIn("imu_ready", source)
+        self.assertIn("robotcar_icm20948_init", source)
+        self.assertIn("robotcar_icm20948_sample", source)
+        self.assertIn("robotcar_imu_update_icm20948_snapshot", source)
+        self.assertIn("robotcar_imu_clear_snapshot", source)
 
 
 if __name__ == "__main__":

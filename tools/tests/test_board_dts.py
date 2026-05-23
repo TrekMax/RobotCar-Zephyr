@@ -154,6 +154,26 @@ class BoardDevicetreeTest(unittest.TestCase):
         self.assertIn("CONFIG_LED_STRIP=y", prj_conf)
         self.assertIn("CONFIG_WS2812_STRIP_SPI=y", prj_conf)
 
+    def test_icm20948_uses_spi2_pb12_cs(self):
+        aliases_body = re.search(r"aliases\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
+        self.assertIsNotNone(aliases_body)
+        self.assertRegex(aliases_body.group("body"), r"imu-spi\s*=\s*&icm20948;")
+
+        spi2_body = self._overlay_node_body("spi2")
+        self.assertIn("spi2_sck_master_pb13", spi2_body)
+        self.assertIn("spi2_miso_master_pb14", spi2_body)
+        self.assertIn("spi2_mosi_master_pb15", spi2_body)
+        self.assertNotIn("spi2_nss_master_pb12", spi2_body)
+        self.assertIn("cs-gpios = <&gpiob 12 GPIO_ACTIVE_LOW>;", spi2_body)
+        self.assertIn('status = "okay";', spi2_body)
+
+        match = re.search(r"icm20948:\s*icm20948@0\s*\{(?P<body>.*?)\n\t};", spi2_body, re.S)
+        self.assertIsNotNone(match, "missing ICM20948 SPI node")
+        node_body = match.group("body")
+        self.assertIn('compatible = "invensense,icm20948";', node_body)
+        self.assertIn("reg = <0>;", node_body)
+        self.assertIn("spi-max-frequency = <281250>;", node_body)
+
     def test_oled_uses_i2c2_ssd1306_128x32(self):
         chosen_body = re.search(r"chosen\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
         self.assertIsNotNone(chosen_body)
