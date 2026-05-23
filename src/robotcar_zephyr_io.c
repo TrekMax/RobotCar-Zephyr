@@ -2,6 +2,7 @@
 
 #include "robotcar/battery.h"
 #include "robotcar/beep.h"
+#include "robotcar/button.h"
 #include "robotcar/control_service.h"
 #include "robotcar/encoder.h"
 #include "robotcar/motor_pwm.h"
@@ -10,6 +11,7 @@
 #include "robotcar/rgb.h"
 #include "robotcar_battery_adc.h"
 #include "robotcar_beep.h"
+#include "robotcar_button.h"
 #include "robotcar_encoder.h"
 #include "robotcar_motor_pwm.h"
 
@@ -44,6 +46,7 @@ struct robotcar_zephyr_io_state {
 	bool control_initialized;
 	bool battery_adc_ready;
 	bool beep_gpio_ready;
+	bool button_ready;
 	bool motion_active;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
@@ -53,6 +56,7 @@ struct robotcar_zephyr_io_state {
 	struct robotcar_motion_safety_state safety;
 	struct robotcar_battery_monitor battery;
 	struct robotcar_beep_state beep;
+	struct robotcar_button_state button;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -231,6 +235,37 @@ static void update_beep_output(struct robotcar_zephyr_io_state *state)
 	}
 
 	(void)robotcar_zephyr_beep_set(robotcar_beep_is_on(&state->beep));
+}
+
+static void handle_button_event(struct robotcar_zephyr_io_state *state,
+				enum robotcar_button_event event)
+{
+	if ((state == NULL) || (event == ROBOTCAR_BUTTON_EVENT_NONE)) {
+		return;
+	}
+	if (event == ROBOTCAR_BUTTON_EVENT_SHORT_PRESS) {
+		robotcar_beep_set(&state->beep, 50u);
+		update_beep_output(state);
+		return;
+	}
+	if (event == ROBOTCAR_BUTTON_EVENT_LONG_PRESS) {
+		stop_motors(state);
+		robotcar_beep_set(&state->beep, 1000u);
+		update_beep_output(state);
+	}
+}
+
+static void update_button(struct robotcar_zephyr_io_state *state)
+{
+	if ((state == NULL) || !state->button_ready) {
+		return;
+	}
+
+	const bool pressed = robotcar_zephyr_button_is_pressed();
+	const enum robotcar_button_event event =
+		robotcar_button_update(&state->button, pressed);
+
+	handle_button_event(state, event);
 }
 
 static void set_auto_report(void *user, bool enabled)
@@ -509,12 +544,14 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_encoder_state_init(&io_state.encoder);
 	robotcar_motion_safety_init(&io_state.safety);
 	robotcar_beep_init(&io_state.beep);
+	robotcar_button_init(&io_state.button);
 	robotcar_settings_defaults(&io_state.active_settings);
 	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
 	io_state.control_initialized = true;
 	io_state.battery_adc_ready = robotcar_zephyr_battery_adc_init() == 0;
 	io_state.beep_gpio_ready = robotcar_zephyr_beep_init() == 0;
+	io_state.button_ready = robotcar_zephyr_button_init() == 0;
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -562,6 +599,7 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 	if (robotcar_beep_tick_10ms(&io_state.beep)) {
 		update_beep_output(&io_state);
 	}
+	update_button(&io_state);
 	if (settings != NULL) {
 		configure_control_if_needed(&io_state, settings);
 		configure_battery_if_needed(&io_state, settings);
