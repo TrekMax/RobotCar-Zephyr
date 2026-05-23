@@ -55,7 +55,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 
 | 功能 | 引脚 | 说明 |
 | --- | --- | --- |
-| 电池 ADC | PC4 / ADC1 IN14 | 电压换算保持旧固件比例 |
+| 电池 ADC | PC4 / ADC1 IN14 | 已接入 `battery-adc`，4 次平均，旧固件比例换算 |
 | 蜂鸣器 | PC5 | 高电平开启 |
 | 状态 LED | PC13 | 原固件高电平开启 |
 | 扩展 LED | PA12 | 系统使能状态 |
@@ -67,6 +67,7 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 - `host-uart`、`sbus-uart`、`servo-uart` devicetree alias 已建立；当前代码已用 USART1 中断接收上位机协议，并使用 USART3 发送总线舵机包。
 - 电机 PWM 已通过 TIM1/TIM8 devicetree 接入；非零占空比仍需在车轮悬空条件下确认 PWM 极性和电机方向。
 - 编码器 QDEC 已启用到 devicetree；仍需通过 `encoder-state` 对比四路电机短脉冲，确认实际计数方向与旧固件一致。
+- 电池 ADC 已通过 `speed-state` 验证可返回真实电压，2026-05-23 实测 `8.0V`；仍需用万用表确认比例误差。
 - RGB 使用 SPI3/PB5 发送类 WS2812 时序，需确认 Zephyr SPI 驱动是否支持所需单线 TX 和 DMA 时序。
 - TIM1 互补输出 `CH2N/CH3N` 已使用 `STM32_PWM_COMPLEMENTARY` 表达，仍需示波器或低占空比实测确认实际输出极性。
 - MPU9250 当前使用 GPIO bitbang I2C，迁移时优先使用 Zephyr I2C2，但要确认上拉和总线速度。

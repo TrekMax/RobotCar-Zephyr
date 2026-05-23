@@ -20,8 +20,14 @@
 4. 在 `robotcar_zephyr_io_tick_10ms()` 中更新 `report_snapshot.speed.voltage_z10`，调用 `robotcar_battery_update()`；若电池故障锁定，则停车。
 5. 烧录后通过 `speed-state` 验证电压字段不再为 `0.0V`，并记录结果。
 
+## 验证记录
+
+- 2026-05-23：已接入 `battery-adc` devicetree 节点，使用 PC4 / ADC1 IN14，采样时间设置为 240 tick，读取 4 次平均后按旧固件公式换算。
+- 2026-05-23：`robotcar_stm32f103rc` 构建通过，输出 `zephyr.hex` / `zephyr.bin`；烧录后 `speed-state` 返回 `voltage=8.0V`。
+- 2026-05-23：`params` 返回 `car_type value=6`、`motor_pid kp=1.000 ki=0.020 kd=0.100`，`motor-state` 返回 `[0, 0, 0, 0]`，电池保护未误触发停车。
+
 ## 风险与边界
 
 - 未接电池或分压异常时可能读到低压并触发停车；首版只在 ADC 初始化成功后启用保护。
-- 悬空运动测试不验证电压精度；电压精度需用万用表对比。
+- 当前已验证串口上报链路，未用万用表做绝对精度校准；后续需要记录万用表读数与 `speed-state` 的误差。
 - 电池故障锁定保持到复位，符合旧固件行为。

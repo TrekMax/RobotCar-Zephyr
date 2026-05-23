@@ -83,3 +83,5 @@
 - `motion-trace` 已支持 `--output`，便于保存每组 PID 调参 CSV 与后续对比。
 - 已完成悬空调参：默认 Sunrise 电机 PID 从 `1.5/0.08/0.5` 调整为 `1.0/0.02/0.1`，并限制闭环 PID 反向输出，避免小反向修正被死区补偿放大为反向 PWM。
 - 最终烧录复测：`params` 返回 `motor_pid kp=1.000 ki=0.020 kd=0.100`；`motion-trace --vx 100 --vy 0 --vz 0 --duration 1.2 --interval 0.2` 无负向 PWM，结束后 `motor-state` 为 `[0, 0, 0, 0]`。CSV 记录见 `docs/validation/`。
+- 已接入电池 ADC：PC4 / ADC1 IN14 通过 Zephyr ADC 读取 4 次平均，按旧固件 `raw * 3.30 / 4096 * 4.03` 换算为 `voltage_z10`，并在 10 ms tick 中更新 `speed-state`。
+- 已烧录 ADC 版本并实测：`speed-state` 返回 `speed vx=0 vy=0 vz=0 voltage=8.0V`，`params` 返回 `car_type value=6` 和默认 PID `1.000/0.020/0.100`，`motor-state` 返回 `[0, 0, 0, 0]`。
