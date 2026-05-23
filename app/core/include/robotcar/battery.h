@@ -30,6 +30,7 @@ void robotcar_battery_init(struct robotcar_battery_monitor *monitor,
 			   enum robotcar_car_type car_type);
 uint8_t robotcar_battery_low_threshold(enum robotcar_car_type car_type);
 uint8_t robotcar_battery_over_threshold(enum robotcar_car_type car_type);
+uint8_t robotcar_battery_adc_raw_to_z10(uint16_t raw);
 enum robotcar_battery_state robotcar_battery_update(
 	struct robotcar_battery_monitor *monitor, uint8_t voltage_z10);
 

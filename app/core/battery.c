@@ -30,6 +30,17 @@ uint8_t robotcar_battery_over_threshold(enum robotcar_car_type car_type)
 		       ROBOTCAR_BATTERY_NORMAL_OVER_Z10;
 }
 
+uint8_t robotcar_battery_adc_raw_to_z10(uint16_t raw)
+{
+	const float voltage_z10 =
+		(float)raw * (3.30f / 4096.0f) * 4.03f * 10.0f;
+
+	if (voltage_z10 > 255.0f) {
+		return 255u;
+	}
+	return (uint8_t)voltage_z10;
+}
+
 enum robotcar_battery_state robotcar_battery_update(
 	struct robotcar_battery_monitor *monitor, uint8_t voltage_z10)
 {
