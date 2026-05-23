@@ -12,6 +12,7 @@ from tools.robotcar_host import (
     FUNC_REPORT_IMU_ATT,
     FUNC_REPORT_SPEED,
     FUNC_REQUEST_DATA,
+    FUNC_RESET_FLASH,
     FUNC_SET_MOTOR_PID,
     FUNC_SET_YAW_PID,
     FUNC_TEST_CLEAR_YAW,
@@ -25,6 +26,7 @@ from tools.robotcar_host import (
     build_clear_yaw,
     build_oled_flag,
     build_pid,
+    build_reset_flash,
     build_rgb,
     build_rgb_effect,
     build_parser,
@@ -115,6 +117,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertEqual(frame[3], FUNC_TEST_CLEAR_YAW)
         self.assertEqual(frame[4:5], bytes([1]))
+
+    def test_build_reset_flash_packs_verified_maintenance_command(self):
+        frame = build_reset_flash()
+
+        self.assertEqual(frame[3], FUNC_RESET_FLASH)
+        self.assertEqual(frame[4:5], bytes([0x5F]))
 
     def test_parser_handles_noise_and_fragmented_reply(self):
         reply = bytes([0xFF, PTO_REPLY_ID, 0x05, FUNC_VERSION, 0x03, 0x05])
@@ -249,6 +257,12 @@ class RobotCarHostProtocolTest(unittest.TestCase):
 
         self.assertTrue(callable(args.func))
         self.assertEqual(args.command, "clear-yaw")
+
+    def test_reset_flash_parser_registers_command_handler(self):
+        args = build_parser().parse_args(["reset-flash"])
+
+        self.assertTrue(callable(args.func))
+        self.assertEqual(args.command, "reset-flash")
 
     def test_motion_trace_parser_registers_command_handler(self):
         args = build_parser().parse_args(
