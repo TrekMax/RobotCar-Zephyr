@@ -68,7 +68,7 @@ ZTEST(settings, test_sunrise_motor_pid_uses_hardware_tuned_defaults)
 
 	robotcar_settings_defaults(&settings);
 
-	zassert_within(settings.motor_pid.kp, 0.8f, EPSILON);
+	zassert_within(settings.motor_pid.kp, 1.0f, EPSILON);
 	zassert_within(settings.motor_pid.ki, 0.02f, EPSILON);
 	zassert_within(settings.motor_pid.kd, 0.1f, EPSILON);
 }
