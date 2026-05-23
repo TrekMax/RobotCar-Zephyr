@@ -39,7 +39,7 @@ west build -b native_sim tests/protocol -d build/tests/protocol
 west build -t run -d build/tests/protocol
 ```
 
-当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`motor_pwm`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
+当前测试目录：`protocol`、`report_packet`、`pid`、`motion`、`motor_pwm`、`sbus`、`bus_servo`、`pwm_servo`、`battery`、`beep`、`rgb`、`settings`、`command_service`、`control_service`、`report_service`。
 
 ## 上位机调试
 
@@ -51,6 +51,7 @@ python3 tools/robotcar_host.py version
 python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py speed-state
 python3 tools/robotcar_host.py auto-report off
+python3 tools/robotcar_host.py beep --ms 100
 python3 tools/robotcar_host.py pid motor --kp 1.0 --ki 0.02 --kd 0.1
 python3 tools/robotcar_host.py motion --vx 100 --vy 0 --vz 0
 python3 tools/robotcar_host.py motion-trace --vx 100 --vy 0 --vz 0 --duration 1.2 --interval 0.2 --output trace.csv
