@@ -64,6 +64,7 @@ struct robotcar_zephyr_io_state {
 	bool oled_ready;
 	bool imu_ready;
 	bool motion_active;
+	bool yaw_adjust_requested;
 	uint8_t led_tick_divider;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
@@ -101,6 +102,15 @@ static bool motor_pid_gains_equal(struct robotcar_pid_gains left,
 	       (left.kd == right.kd);
 }
 
+static float current_yaw_rad(const struct robotcar_zephyr_io_state *state)
+{
+	if (state == NULL) {
+		return 0.0f;
+	}
+
+	return (float)state->report_snapshot.attitude.yaw_z10000 / 10000.0f;
+}
+
 static bool control_settings_changed(
 	const struct robotcar_zephyr_io_state *state,
 	const struct robotcar_settings *settings)
@@ -110,7 +120,9 @@ static bool control_settings_changed(
 	       (state->active_settings.ackerman_default_angle !=
 		settings->ackerman_default_angle) ||
 	       !motor_pid_gains_equal(state->active_settings.motor_pid,
-				      settings->motor_pid);
+				      settings->motor_pid) ||
+	       !motor_pid_gains_equal(state->active_settings.yaw_pid,
+				      settings->yaw_pid);
 }
 
 static void configure_control_if_needed(struct robotcar_zephyr_io_state *state,
@@ -127,6 +139,9 @@ static void configure_control_if_needed(struct robotcar_zephyr_io_state *state,
 	if (state->motion_active) {
 		(void)robotcar_control_service_set_motion(&state->control,
 							  state->motion_command);
+		(void)robotcar_control_service_set_yaw_adjust(
+			&state->control, state->yaw_adjust_requested,
+			current_yaw_rad(state));
 	}
 }
 
@@ -190,6 +205,7 @@ static void stop_motors(struct robotcar_zephyr_io_state *state)
 		const uint8_t voltage_z10 = state->report_snapshot.speed.voltage_z10;
 
 		state->motion_active = false;
+		state->yaw_adjust_requested = false;
 		robotcar_motion_safety_disarm(&state->safety);
 		state->report_snapshot.speed =
 			(struct robotcar_report_speed){ .voltage_z10 = voltage_z10 };
@@ -297,6 +313,9 @@ static void update_closed_loop_control(struct robotcar_zephyr_io_state *state)
 	    !state->control_initialized) {
 		return;
 	}
+
+	(void)robotcar_control_service_update_yaw_adjust(
+		&state->control, current_yaw_rad(state));
 
 	if (robotcar_control_service_update_from_encoders(&state->control,
 							 state->encoder.offset,
@@ -465,6 +484,7 @@ static void set_motor_pwm(void *user, const int16_t pwm[4])
 	struct robotcar_zephyr_io_state *state = user;
 
 	state->motion_active = false;
+	state->yaw_adjust_requested = false;
 	robotcar_motion_safety_disarm(&state->safety);
 	for (size_t i = 0; i < 4u; i++) {
 		state->motor_pwm[i] = pwm[i];
@@ -509,11 +529,13 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 {
 	struct robotcar_zephyr_io_state *state = user;
 
-	ARG_UNUSED(yaw_adjust);
 	state->motion_command = command;
+	state->yaw_adjust_requested = yaw_adjust;
 	update_ackerman_steering_from_motion(state, command);
 	if (motion_command_is_zero(command)) {
 		(void)robotcar_control_service_set_motion(&state->control, command);
+		(void)robotcar_control_service_set_yaw_adjust(
+			&state->control, false, current_yaw_rad(state));
 		stop_motors(state);
 		return;
 	}
@@ -522,6 +544,8 @@ static void set_motion(void *user, struct robotcar_motion_command command,
 	robotcar_motion_safety_arm(&state->safety);
 	if (state->control_initialized) {
 		(void)robotcar_control_service_set_motion(&state->control, command);
+		(void)robotcar_control_service_set_yaw_adjust(
+			&state->control, yaw_adjust, current_yaw_rad(state));
 	}
 	printk("motion vx=%d vy=%d vz=%d yaw=%d\n", command.vx, command.vy,
 	       command.vz, yaw_adjust ? 1 : 0);
@@ -603,6 +627,7 @@ static void reset_state(void *user)
 		robotcar_control_service_init(&state->control,
 					      &state->active_settings);
 	}
+	state->yaw_adjust_requested = false;
 	robotcar_beep_set(&state->beep, 0u);
 	update_beep_output(state);
 	stop_motors(state);
