@@ -25,3 +25,16 @@
 - `python3 -m unittest discover -s tools/tests -v`。
 - `/home/trekmax/zephyrproject/.venv/bin/west build -p always -b native_sim tests/command_service -d build/tests/command_service` 和 `west build -t run -d build/tests/command_service`。
 - `/home/trekmax/zephyrproject/.venv/bin/west build -b robotcar_stm32f103rc . -d build/robotcar`，烧录后做 USART1 回归。
+
+## 执行记录
+
+- 2026-05-23：已按 TDD 补充 `tests/command_service`、`tools/tests/test_zephyr_io_source.py` 和 `tools/tests/test_robotcar_host.py`，覆盖默认角设置、非法角拒绝、转向回调、J1 舵机映射和主机命令。
+- 2026-05-23：已实现 `0x30` 默认角下发/读取、`0x31` 转向下发、Ackerman `motion` 同步转向和 `ackerman_default_angle` 运行时/NVS 设置。
+- 2026-05-23：`python3 -m unittest discover -s tools/tests -v` 通过 93 项测试；`native_sim` command_service 通过 17 项测试。
+- 2026-05-23：STM32F103RC 构建通过，资源占用 Flash 73736 B / 250 KiB，RAM 9716 B / 48 KiB，并已烧录到目标板。
+- 2026-05-23：USART1 回归通过，`params` 可读取 `ackerman_default id=1 angle=90`，`ackerman-steer --angle 0` 可成功下发，`motor-state` 返回四路 0。
+
+## 剩余风险
+
+- 当前实测底盘为 Sunrise，不是 Ackerman；J1 舵机实际方向、机械零位和随车转向效果仍需在 Ackerman 底盘上验证。
+- `id=0x81` 随车转向沿用当前运动命令重新计算，若上位机在静止状态下下发，仅更新舵机角度，不主动启动车轮。

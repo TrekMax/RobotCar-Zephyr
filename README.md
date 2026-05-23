@@ -59,6 +59,8 @@ python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py beep --ms 100
 python3 tools/robotcar_host.py pwm-servo --index 1 --angle 90
 python3 tools/robotcar_host.py pwm-servo-all --j1 90 --j2 90 --j3 90 --j4 90
+python3 tools/robotcar_host.py ackerman-default --angle 90
+python3 tools/robotcar_host.py ackerman-steer --angle 0
 python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
 python3 tools/robotcar_host.py oled --flag 2
 python3 tools/robotcar_host.py pid motor --kp 1.0 --ki 0.02 --kd 0.1
@@ -70,6 +72,7 @@ python3 tools/robotcar_host.py stop
 
 USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具会独占打开串口并解析协议包；不要并行运行 `picocom`、`monitor` 或其他串口程序。
 非零 `motor` 输出会直接驱动 TIM1/TIM8 PWM，必须在车轮悬空、方向确认和急停可用的条件下测试。
+`ackerman-default` 和 `ackerman-steer` 控制 J1 转向舵机，默认角可加 `--save` 写入 NVS；非 Ackerman 底盘只建议用零角做协议回归。
 `pid motor|yaw` 默认只修改运行时参数，确认稳定后再加 `--save` 写入 NVS；保存后的参数会在复位后自动加载。
 `speed-state` 会返回当前速度快照和电池电压，电压来自 PC4 / ADC1 IN14，单位显示为 V。
 `imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 使用轻量互补估算器返回 roll/pitch/yaw，yaw 无磁力计校正会漂移。

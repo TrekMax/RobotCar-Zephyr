@@ -79,6 +79,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为 16 位小端有符号值。Zephyr 首版返回 ICM20948 accel/gyro 原始寄存器值，`compass[3]` 暂为 0。
 - IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。Zephyr 首版使用 accel/gyro 互补估算器；yaw 未使用磁力计校正，会随时间漂移。
 - PID：`FF FB 09 func P_L P_H I_L I_H D_L D_H checksum`，`func` 为 `0x13` 或 `0x14`，P/I/D 按实际值乘 1000 后以 16 位小端返回。
+- 阿克曼默认角：`FF FB 05 30 01 angle checksum`，`angle` 为当前默认舵机角度，范围 `0..180`。
 - 单字节运行状态：`FF FB 04 func value checksum`，用于 `FUNC_CAN_RX_BEEP`、`FUNC_OLED_FLAG`、`FUNC_TESE_MODE` 等运行时开关或状态。
 
 ## 参数下发
@@ -88,6 +89,8 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - 开环电机：`FF FC 07 10 m1 m2 m3 m4 checksum`，每路为 `[-100, 100]` 的有符号百分比字节。
 - 单路 PWM 舵机：`FF FC 05 03 id angle checksum`，`id` 为旧协议线上的 `1..4`，对应 J1..J4；固件内部映射为 `0..3`，`angle` 范围 `0..180`。
 - 四路 PWM 舵机：`FF FC 07 04 j1 j2 j3 j4 checksum`，每个角度范围 `0..180`，对应 J1..J4。
+- 阿克曼默认角：`FF FC 06 30 01 angle verify checksum`，`angle` 范围 `0..180`；`verify=0x5F` 时写入 NVS，否则只修改运行时默认角。
+- 阿克曼转向角：`FF FC 05 31 id angle checksum`，`angle` 为有符号 8 位，范围 `[-45,45]`；`id=1` 只控制 J1 转向舵机，`id=0x81` 在 Ackerman 车型运动中同步更新后轮目标。
 - OLED 页面：`FF FC 04 70 flag checksum`，`flag=0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。
 - 清零偏航：`FF FC 04 A2 01 checksum`，重置 Zephyr 姿态估算器和姿态快照，不重置 IMU raw 数据。
 - 重置 Flash 参数：`FF FC 04 A0 5F checksum`，删除 NVS 中保存的设置并恢复运行时默认值。
@@ -108,6 +111,7 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 | `0x13` | `FUNC_SET_MOTOR_PID` | 电机 PID |
 | `0x14` | `FUNC_SET_YAW_PID` | 偏航 PID |
 | `0x15` | `FUNC_CAR_TYPE` | 当前车型 |
+| `0x30` | `FUNC_AKM_DEF_ANGLE` | 阿克曼默认舵机角度，payload 为 `01 angle` |
 | `0x60` | `FUNC_CAN_RX_BEEP` | CAN 收包蜂鸣开关 |
 | `0x70` | `FUNC_OLED_FLAG` | OLED 显示页 |
 | `0xA1` | `FUNC_TESE_MODE` | 测试模式 |
