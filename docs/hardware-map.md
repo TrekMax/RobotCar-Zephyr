@@ -18,7 +18,7 @@
 | CAN | CAN1 remap1 | PB9 TX, PB8 RX | `&can1` |
 | ICM20948 SPI | SPI2 | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | `&spi2` |
 | OLED/MPU I2C | I2C2 或 GPIO bitbang | PB10 SCL, PB11 SDA | 优先 `&i2c2` |
-| RGB SPI | SPI3 | PB5 MOSI | `&spi3`，需确认单线 TX/DMA |
+| RGB SPI | SPI3 | PB5 MOSI | 已接入 `rgb-strip`，WS2812 SPI 编码 |
 
 ## 电机 PWM
 
@@ -68,6 +68,6 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 - 电机 PWM 已通过 TIM1/TIM8 devicetree 接入；非零占空比仍需在车轮悬空条件下确认 PWM 极性和电机方向。
 - 编码器 QDEC 已启用到 devicetree；仍需通过 `encoder-state` 对比四路电机短脉冲，确认实际计数方向与旧固件一致。
 - 电池 ADC 已通过 `speed-state` 验证可返回真实电压，2026-05-23 实测 `8.0V`；仍需用万用表确认比例误差。
-- RGB 使用 SPI3/PB5 发送类 WS2812 时序，需确认 Zephyr SPI 驱动是否支持所需单线 TX 和 DMA 时序。
+- RGB 已使用 SPI3/PB5 接入 Zephyr WS2812 SPI 驱动；仍需目视或示波器确认颜色顺序、时序裕量和长时间稳定性。
 - TIM1 互补输出 `CH2N/CH3N` 已使用 `STM32_PWM_COMPLEMENTARY` 表达，仍需示波器或低占空比实测确认实际输出极性。
 - MPU9250 当前使用 GPIO bitbang I2C，迁移时优先使用 Zephyr I2C2，但要确认上拉和总线速度。

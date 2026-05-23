@@ -82,5 +82,5 @@
 
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度和电池保护模型，Flash/NVS 和安全服务硬件接入待补。
-- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED 和按键；OLED、RGB SPI 输出、IMU 仍需逐项硬件验证。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 35444 B / 256 KiB，RAM 6256 B / 48 KiB。
+- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键和 RGB SPI 输出；OLED、IMU 仍需逐项硬件验证。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 38040 B / 256 KiB，RAM 6784 B / 48 KiB。
