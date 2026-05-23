@@ -1,11 +1,13 @@
 #include "robotcar_zephyr_io.h"
 
+#include "robotcar/battery.h"
 #include "robotcar/control_service.h"
 #include "robotcar/encoder.h"
 #include "robotcar/motor_pwm.h"
 #include "robotcar/motion.h"
 #include "robotcar/motion_safety.h"
 #include "robotcar/rgb.h"
+#include "robotcar_battery_adc.h"
 #include "robotcar_encoder.h"
 #include "robotcar_motor_pwm.h"
 
@@ -38,6 +40,7 @@ struct robotcar_zephyr_io_state {
 	uint8_t oled_flag;
 	uint8_t test_mode;
 	bool control_initialized;
+	bool battery_adc_ready;
 	bool motion_active;
 	int16_t motor_pwm[4];
 	float wheel_speed[4];
@@ -45,6 +48,7 @@ struct robotcar_zephyr_io_state {
 	struct robotcar_settings active_settings;
 	struct robotcar_control_service control;
 	struct robotcar_motion_safety_state safety;
+	struct robotcar_battery_monitor battery;
 	struct robotcar_report_snapshot report_snapshot;
 	struct robotcar_encoder_state encoder;
 	struct robotcar_rgb_state rgb;
@@ -100,14 +104,44 @@ static void stop_motors(struct robotcar_zephyr_io_state *state)
 	const int16_t stopped_pwm[ROBOTCAR_MOTION_MOTOR_COUNT] = { 0 };
 
 	if (state != NULL) {
+		const uint8_t voltage_z10 = state->report_snapshot.speed.voltage_z10;
+
 		state->motion_active = false;
 		robotcar_motion_safety_disarm(&state->safety);
-		state->report_snapshot.speed = (struct robotcar_report_speed){ 0 };
+		state->report_snapshot.speed =
+			(struct robotcar_report_speed){ .voltage_z10 = voltage_z10 };
 		for (size_t i = 0; i < ROBOTCAR_MOTION_MOTOR_COUNT; i++) {
 			state->motor_pwm[i] = 0;
 		}
 	}
 	(void)robotcar_zephyr_motor_pwm_set(stopped_pwm);
+}
+
+static void configure_battery_if_needed(struct robotcar_zephyr_io_state *state,
+					const struct robotcar_settings *settings)
+{
+	if ((state == NULL) || (settings == NULL) ||
+	    (state->battery.car_type == settings->car_type)) {
+		return;
+	}
+
+	robotcar_battery_init(&state->battery, settings->car_type);
+}
+
+static void update_battery_report(struct robotcar_zephyr_io_state *state)
+{
+	uint8_t voltage_z10;
+
+	if ((state == NULL) || !state->battery_adc_ready ||
+	    (robotcar_zephyr_battery_read_z10(&voltage_z10) != 0)) {
+		return;
+	}
+
+	state->report_snapshot.speed.voltage_z10 = voltage_z10;
+	if (robotcar_battery_update(&state->battery, voltage_z10) !=
+	    ROBOTCAR_BATTERY_NORMAL) {
+		stop_motors(state);
+	}
 }
 
 static int16_t speed_to_report_value(float speed)
@@ -457,8 +491,10 @@ void robotcar_zephyr_io_init(struct robotcar_command_io *io)
 	robotcar_encoder_state_init(&io_state.encoder);
 	robotcar_motion_safety_init(&io_state.safety);
 	robotcar_settings_defaults(&io_state.active_settings);
+	robotcar_battery_init(&io_state.battery, io_state.active_settings.car_type);
 	robotcar_control_service_init(&io_state.control, &io_state.active_settings);
 	io_state.control_initialized = true;
+	io_state.battery_adc_ready = robotcar_zephyr_battery_adc_init() == 0;
 	(void)robotcar_zephyr_motor_pwm_init();
 	(void)robotcar_zephyr_encoder_init();
 	*io = (struct robotcar_command_io){
@@ -505,6 +541,8 @@ void robotcar_zephyr_io_tick_10ms(const struct robotcar_settings *settings)
 	(void)robotcar_rgb_tick(&io_state.rgb);
 	if (settings != NULL) {
 		configure_control_if_needed(&io_state, settings);
+		configure_battery_if_needed(&io_state, settings);
+		update_battery_report(&io_state);
 		if (update_encoder_report(&io_state, settings->car_type)) {
 			update_closed_loop_control(&io_state);
 			const uint8_t event = robotcar_motion_safety_tick(

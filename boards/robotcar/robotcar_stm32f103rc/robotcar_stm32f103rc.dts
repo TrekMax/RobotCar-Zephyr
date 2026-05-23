@@ -5,6 +5,7 @@
 /dts-v1/;
 #include <st/f1/stm32f103Xc.dtsi>
 #include <st/f1/stm32f103r(c-d-e)tx-pinctrl.dtsi>
+#include <zephyr/dt-bindings/adc/adc.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 
 / {
@@ -42,6 +43,13 @@
 		};
 	};
 
+	battery_adc: battery-adc {
+		compatible = "voltage-divider";
+		io-channels = <&adc1 14>;
+		output-ohms = <3300>;
+		full-ohms = <13300>;
+	};
+
 	aliases {
 		led0 = &status_led;
 		led1 = &system_led;
@@ -61,6 +69,7 @@
 		encoder-m2 = &qdec4;
 		encoder-m3 = &qdec5;
 		encoder-m4 = &qdec3;
+		battery-adc = &battery_adc;
 		watchdog0 = &iwdg;
 	};
 
@@ -254,9 +263,20 @@
 };
 
 &adc1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
 	pinctrl-0 = <&adc1_in14_pc4>;
 	pinctrl-names = "default";
 	status = "okay";
+
+	channel@e {
+		reg = <14>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,vref-mv = <3300>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 240)>;
+		zephyr,resolution = <12>;
+	};
 };
 
 &iwdg {

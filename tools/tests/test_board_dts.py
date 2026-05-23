@@ -77,7 +77,12 @@ class BoardDevicetreeTest(unittest.TestCase):
             re.search(r"battery_adc:\s*battery-adc\s*\{(?P<body>.*?)\n\t};", self.text, re.S)
         )
         self.assertIn("io-channels = <&adc1 14>;", self.text)
-        self.assertIn("adc1_in14_pc4", self._overlay_node_body("adc1"))
+        adc1_body = self._overlay_node_body("adc1")
+        self.assertIn("adc1_in14_pc4", adc1_body)
+        self.assertIn(
+            "zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 240)>;",
+            adc1_body,
+        )
 
     def test_adc_driver_is_enabled(self):
         self.assertIn("CONFIG_ADC=y", PRJ_CONF.read_text(encoding="utf-8"))
