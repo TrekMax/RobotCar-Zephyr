@@ -1,6 +1,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/can.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/sys/printk.h>
 
@@ -17,10 +18,18 @@ static const struct device *const host_uart = DEVICE_DT_GET(HOST_UART_NODE);
 static const struct device *const host_uart;
 #endif
 
+#if DT_HAS_CHOSEN(zephyr_canbus)
+static const struct device *const can_dev =
+	DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
+#else
+static const struct device *const can_dev;
+#endif
+
 static struct robotcar_command_service command_service;
 static struct robotcar_report_service report_service;
 static struct robotcar_protocol_parser host_parser;
 K_MSGQ_DEFINE(host_uart_rx_queue, sizeof(uint8_t), 128, 1);
+K_MSGQ_DEFINE(can_rx_queue, sizeof(struct can_frame), 16, 4);
 
 static void host_uart_isr(const struct device *dev, void *user_data)
 {
@@ -50,6 +59,23 @@ static void init_host_uart_rx(void)
 	uart_irq_rx_enable(host_uart);
 }
 
+static void init_can_rx(void)
+{
+	static const struct can_filter filter = {
+		.id = ROBOTCAR_CAN_STANDARD_ID,
+		.mask = CAN_STD_ID_MASK,
+	};
+
+	if ((can_dev == NULL) || !device_is_ready(can_dev)) {
+		return;
+	}
+
+	if (can_add_rx_filter_msgq(can_dev, &can_rx_queue, &filter) < 0) {
+		return;
+	}
+	(void)can_start(can_dev);
+}
+
 static void process_host_uart(void)
 {
 	if ((host_uart == NULL) || !device_is_ready(host_uart)) {
@@ -70,6 +96,27 @@ static void process_host_uart(void)
 	}
 }
 
+static void process_can_frames(void)
+{
+	if ((can_dev == NULL) || !device_is_ready(can_dev)) {
+		return;
+	}
+
+	struct can_frame frame;
+	struct robotcar_frame command;
+
+	while (k_msgq_get(&can_rx_queue, &frame, K_NO_WAIT) == 0) {
+		robotcar_zephyr_io_notify_can_rx();
+		if ((frame.dlc != ROBOTCAR_CAN_DLC) ||
+		    ((frame.flags & CAN_FRAME_IDE) != 0u)) {
+			continue;
+		}
+		if (robotcar_protocol_parse_can(frame.data, &command)) {
+			(void)robotcar_command_service_handle_frame(&command_service, &command);
+		}
+	}
+}
+
 int main(void)
 {
 	struct robotcar_command_io io;
@@ -83,12 +130,14 @@ int main(void)
 	robotcar_report_service_init(&report_service, &report_io, true);
 	robotcar_protocol_parser_init(&host_parser, ROBOTCAR_PTO_DEVICE_ID);
 	init_host_uart_rx();
+	init_can_rx();
 
 	printk("RobotCar Zephyr firmware started\n");
 	uint8_t ten_ms_divider = 0u;
 
 	while (true) {
 		process_host_uart();
+		process_can_frames();
 		robotcar_report_service_set_enabled(
 			&report_service, robotcar_zephyr_io_auto_report_enabled());
 		(void)robotcar_report_service_tick(&report_service);

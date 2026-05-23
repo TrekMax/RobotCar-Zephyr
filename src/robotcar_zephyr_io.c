@@ -277,6 +277,16 @@ static void update_beep_output(struct robotcar_zephyr_io_state *state)
 	(void)robotcar_zephyr_beep_set(robotcar_beep_is_on(&state->beep));
 }
 
+void robotcar_zephyr_io_notify_can_rx(void)
+{
+	if (!io_state.can_rx_beep) {
+		return;
+	}
+
+	robotcar_beep_set(&io_state.beep, 50u);
+	update_beep_output(&io_state);
+}
+
 static void update_led_outputs(struct robotcar_zephyr_io_state *state)
 {
 	if ((state == NULL) || !state->led_gpio_ready) {

@@ -7,7 +7,7 @@
 ## 方案
 
 - 板级 DTS 启用 `&can1`，使用旧硬件引脚 PB8 RX、PB9 TX，即 `can_rx_remap1_pb8` 和 `can_tx_remap1_pb9`，并在 `chosen` 中设置 `zephyr,canbus = &can1`。
-- `prj.conf` 启用 Zephyr CAN 和 STM32 bxCAN 驱动，bitrate 使用 devicetree `bus-speed = <1000000>`。
+- `prj.conf` 启用 Zephyr CAN 和 STM32 bxCAN 驱动，bitrate 使用 devicetree `bitrate = <1000000>`，sample point 设置为约 77.8%，对齐旧固件 `BS1=6tq`、`BS2=2tq`。
 - `main.c` 初始化 CAN 设备，添加标准帧过滤器，仅接收 `ROBOTCAR_CAN_STANDARD_ID`。
 - CAN RX 回调只入队 `struct can_frame`，主循环中解析 `robotcar_protocol_parse_can()` 并分发命令，避免中断中执行业务逻辑。
 - `FUNC_CAN_RX_BEEP` 打开后，收到任意 CAN 帧触发 50 ms 蜂鸣，兼容旧固件提示行为。

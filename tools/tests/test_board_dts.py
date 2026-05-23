@@ -254,7 +254,8 @@ class BoardDevicetreeTest(unittest.TestCase):
         can1_body = self._overlay_node_body("can1")
         self.assertIn("can_rx_remap1_pb8", can1_body)
         self.assertIn("can_tx_remap1_pb9", can1_body)
-        self.assertIn("bus-speed = <1000000>;", can1_body)
+        self.assertIn("bitrate = <1000000>;", can1_body)
+        self.assertIn("sample-point = <778>;", can1_body)
         self.assertIn('status = "okay";', can1_body)
 
     def test_can_driver_options_are_enabled(self):
