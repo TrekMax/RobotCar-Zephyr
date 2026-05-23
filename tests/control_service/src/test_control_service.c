@@ -49,6 +49,27 @@ ZTEST(control_service, test_encoder_update_runs_incremental_pid)
 	zassert_equal(pwm[1], 0);
 }
 
+ZTEST(control_service, test_pid_output_does_not_reverse_against_nonzero_target)
+{
+	struct robotcar_control_service service;
+	int16_t pwm[ROBOTCAR_MOTION_MOTOR_COUNT];
+	const float target[ROBOTCAR_MOTION_MOTOR_COUNT] = {100.0f, -100.0f, 0.0f,
+							   0.0f};
+
+	robotcar_control_service_init(&service, NULL);
+	zassert_ok(robotcar_control_service_set_wheel_targets(&service, target));
+	zassert_ok(robotcar_control_service_update_from_encoders(
+		&service, (int32_t[ROBOTCAR_MOTION_MOTOR_COUNT]){0}, 100.0f,
+		pwm));
+	zassert_ok(robotcar_control_service_update_from_encoders(
+		&service, (int32_t[ROBOTCAR_MOTION_MOTOR_COUNT]){60, -60, 0, 0},
+		100.0f, pwm));
+
+	zassert_equal(pwm[0], 0);
+	zassert_equal(pwm[1], 0);
+	zassert_equal(pwm[2], 0);
+}
+
 ZTEST(control_service, test_sunrise_pid_output_uses_smaller_limit)
 {
 	struct robotcar_settings settings;
