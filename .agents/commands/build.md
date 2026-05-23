@@ -17,7 +17,7 @@ west build -t run -d build/tests/<test-name>
 当前测试名：
 
 ```sh
-battery beep bus_servo button command_service control_service encoder motion motion_safety motor_pwm oled pid protocol pwm_servo report_packet report_service rgb sbus settings status_led
+battery beep bus_servo button command_service control_service encoder imu motion motion_safety motor_pwm oled pid protocol pwm_servo report_packet report_service rgb sbus settings status_led
 ```
 
 ## 固件构建

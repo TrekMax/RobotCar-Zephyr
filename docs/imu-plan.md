@@ -25,3 +25,10 @@
 - 首版 raw 包的 compass 三轴为 0，姿态角为 0；这能恢复上位机数据通路，但不等价于旧 DMP 融合结果。
 - SPI2 与 PB12 CS 必须避免硬件 NSS/GPIO CS 冲突；测试会固定 DTS 资源。
 - 后续引入 DMP 固件会显著增加 Flash/RAM，必须单独评估资源占用。
+
+## 当前完成状态
+
+- 已新增 `app/core/imu.c`，覆盖 ICM20948 12 字节 accel/gyro 大端寄存器解码和快照更新。
+- 已在板级 DTS 接入 `imu-spi = &icm20948`，SPI2 使用 PB13/PB14/PB15 和 PB12 GPIO CS，模式由 `spi-cpol`/`spi-cpha` 描述。
+- 已新增 `src/robotcar_icm20948.c`，启动时校验 `WHO_AM_I=0xEA`，10 ms tick 中读取 `ACCEL_XOUT_H..GYRO_ZOUT_L` 并更新 `FUNC_REPORT_ICM_RAW`。
+- 已新增上位机 `imu-state` 与 `attitude-state` 命令；首版姿态角仍为 0 占位。

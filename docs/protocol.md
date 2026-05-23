@@ -76,8 +76,8 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 - 电机 PWM 状态：`FF FB 0B 10 M1 M2 M3 M4 checksum`，每路为当前输出到电机驱动前的 16 位小端有符号 PWM 计数。开环 `motor` 返回百分比换算后的 PWM，闭环 `motion` 返回 PID 加死区后的实际 PWM。
 - 编码器：`FF FB 13 0D M1[4] M2[4] M3[4] M4[4] checksum`，每路 32 位小端有符号累计计数。
 - MPU9250 原始值：`FF FB 15 0B gyro[3] accel[3] compass[3] checksum`，每项 16 位小端有符号值。
-- ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为浮点传感器值乘 1000 后的 16 位小端有符号值。
-- IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。
+- ICM20948 原始值：`FF FB 15 0E gyro[3] accel[3] compass[3] checksum`，每项为 16 位小端有符号值。Zephyr 首版返回 ICM20948 accel/gyro 原始寄存器值，`compass[3]` 暂为 0。
+- IMU 姿态角：`FF FB 09 0C roll pitch yaw checksum`，每项为弧度值乘 10000 后的 16 位小端有符号值。Zephyr 首版未接入 DMP/融合，ICM20948 就绪时返回 0 姿态占位。
 - PID：`FF FB 09 func P_L P_H I_L I_H D_L D_H checksum`，`func` 为 `0x13` 或 `0x14`，P/I/D 按实际值乘 1000 后以 16 位小端返回。
 - 单字节运行状态：`FF FB 04 func value checksum`，用于 `FUNC_CAN_RX_BEEP`、`FUNC_OLED_FLAG`、`FUNC_TESE_MODE` 等运行时开关或状态。
 
@@ -98,6 +98,8 @@ CAN 压缩控制帧中的速度、角度多为有符号 8 位，固件内部按�
 | `0x01` | `FUNC_REPORT_SPEED` | 当前速度快照，兼容旧固件行为 |
 | `0x10` | `FUNC_MOTOR` | 当前四路电机 PWM 命令 |
 | `0x0D` | `FUNC_REPORT_ENCODER` | 编码器快照 |
+| `0x0E` | `FUNC_REPORT_ICM_RAW` | ICM20948 原始数据，未识别 IMU 时不返回 |
+| `0x0C` | `FUNC_REPORT_IMU_ATT` | IMU 姿态角，未识别 IMU 时不返回 |
 | `0x13` | `FUNC_SET_MOTOR_PID` | 电机 PID |
 | `0x14` | `FUNC_SET_YAW_PID` | 偏航 PID |
 | `0x15` | `FUNC_CAR_TYPE` | 当前车型 |

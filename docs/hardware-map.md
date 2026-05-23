@@ -16,7 +16,7 @@
 | SBUS/蓝牙 | USART2 | PA2 TX, PA3 RX | `&usart2` |
 | 总线舵机 | USART3 remap | PC10 TX, PC11 RX | `&usart3` remap |
 | CAN | CAN1 remap1 | PB9 TX, PB8 RX | `&can1` |
-| ICM20948 SPI | SPI2 | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | `&spi2` |
+| ICM20948 SPI | SPI2 | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | 已接入 `imu-spi` / `&spi2` GPIO CS |
 | OLED/MPU I2C | I2C2 或 GPIO bitbang | PB10 SCL, PB11 SDA | OLED 已接入 `&i2c2` / `zephyr,display` |
 | RGB SPI | SPI3 | PB5 MOSI | 已接入 `rgb-strip`，WS2812 SPI 编码 |
 
@@ -71,4 +71,5 @@ Zephyr STM32 PWM 驱动要求高级定时器同时声明 APB 门控时钟和 tim
 - RGB 已使用 SPI3/PB5 接入 Zephyr WS2812 SPI 驱动；仍需目视或示波器确认颜色顺序、时序裕量和长时间稳定性。
 - OLED 已使用 I2C2/PB10/PB11 接入 Zephyr SSD1306 + CFB，串口命令可切换并读回页面 flag；显示内容仍需人工目视确认。
 - TIM1 互补输出 `CH2N/CH3N` 已使用 `STM32_PWM_COMPLEMENTARY` 表达，仍需示波器或低占空比实测确认实际输出极性。
+- ICM20948 已完成 SPI2 `WHO_AM_I`、复位、唤醒和 accel/gyro 原始寄存器读取；DMP 姿态融合和磁力计仍需单独接入并评估资源占用。
 - MPU9250 当前使用 GPIO bitbang I2C，迁移时需与 OLED 共享或复用 Zephyr I2C2，并确认上拉和总线速度。

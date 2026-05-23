@@ -2,7 +2,7 @@
 
 本项目用于将现有 ROS-Driver-Board / Rosmaster STM32F103RC 固件重写为 Zephyr 应用。
 
-当前已完成 Zephyr 工程骨架、协议/自动上报/PID/运动学/SBUS/总线舵机/PWM 舵机/电池保护/RGB/OLED 状态机/配置模型等平台无关核心，以及主要上位机命令分发、闭环控制服务和 USART1/USART3 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
+当前已完成 Zephyr 工程骨架、协议/自动上报/PID/运动学/SBUS/总线舵机/PWM 舵机/电池保护/RGB/OLED/IMU 状态转换/配置模型等平台无关核心，以及主要上位机命令分发、闭环控制服务和 USART1/USART3/SPI2 基础适配框架。开发遵循 TDD：先提交失败测试，再提交满足测试的实现，每个功能新增、修改或修复单独提交。
 
 ## 目标
 
@@ -39,7 +39,7 @@ west build -b native_sim tests/protocol -d build/tests/protocol
 west build -t run -d build/tests/protocol
 ```
 
-当前测试目录：`battery`、`beep`、`bus_servo`、`button`、`command_service`、`control_service`、`encoder`、`motion`、`motion_safety`、`motor_pwm`、`oled`、`pid`、`protocol`、`pwm_servo`、`report_packet`、`report_service`、`rgb`、`sbus`、`settings`、`status_led`。
+当前测试目录：`battery`、`beep`、`bus_servo`、`button`、`command_service`、`control_service`、`encoder`、`imu`、`motion`、`motion_safety`、`motor_pwm`、`oled`、`pid`、`protocol`、`pwm_servo`、`report_packet`、`report_service`、`rgb`、`sbus`、`settings`、`status_led`。
 
 ## 上位机调试
 
@@ -50,6 +50,8 @@ python3 tools/robotcar_host.py monitor
 python3 tools/robotcar_host.py version
 python3 tools/robotcar_host.py params
 python3 tools/robotcar_host.py speed-state
+python3 tools/robotcar_host.py imu-state
+python3 tools/robotcar_host.py attitude-state
 python3 tools/robotcar_host.py auto-report off
 python3 tools/robotcar_host.py beep --ms 100
 python3 tools/robotcar_host.py rgb --index all --red 0 --green 20 --blue 0
@@ -65,4 +67,5 @@ USART1 是纯二进制协议通道，不输出 Zephyr 启动日志。该工具�
 非零 `motor` 输出会直接驱动 TIM1/TIM8 PWM，必须在车轮悬空、方向确认和急停可用的条件下测试。
 `pid motor|yaw` 默认只修改运行时参数，确认稳定后再加 `--save` 写入固件保存校验。
 `speed-state` 会返回当前速度快照和电池电压，电压来自 PC4 / ADC1 IN14，单位显示为 V。
+`imu-state` 当前读取 ICM20948 accel/gyro 原始寄存器值，磁力计为 0；`attitude-state` 首版返回 0 姿态占位，DMP/融合算法另行接入。
 `oled --flag` 页面定义：`0` 清屏，`1` IMU/YAW，`2` 电压，`3` 电机 PWM，`4` 串口舵机占位页。

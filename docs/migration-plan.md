@@ -42,7 +42,7 @@
 待完成：
 
 - 参数服务的 Zephyr NVS/Flash 后端。
-- 自动上报服务真实传感器快照接入；当前上报快照由适配层占位，编码器、ADC、IMU 驱动完成后替换。
+- 自动上报服务真实传感器快照接入；当前已接入编码器、ADC 和 ICM20948 raw，姿态融合仍为占位。
 - 安全服务：电池保护、看门狗、蜂鸣器超时。
 
 阶段出口：在 `native_sim` 或 mock 设备下可跑通命令到服务状态变化。
@@ -82,6 +82,6 @@
 
 - 阶段 0、1、2 已完成。
 - 阶段 3 已完成可测试服务骨架、自动上报调度和电池保护模型，Flash/NVS 和安全服务硬件接入待补。
-- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出和 OLED I2C 显示接入；IMU 仍需逐项硬件验证。
-- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 61160 B / 256 KiB，RAM 8172 B / 48 KiB。
+- 阶段 4 已完成 UART 基础适配、电机 PWM、编码器 QDEC、CAN、ADC、电池保护、蜂鸣器、LED、按键、RGB SPI 输出、OLED I2C 显示和 ICM20948 SPI raw 接入；IMU 姿态融合仍需后续实现。
+- 当前 STM32F103RC 构建通过，最近一次资源占用：Flash 62196 B / 256 KiB，RAM 8188 B / 48 KiB。
 - 2026-05-23 已烧录 OLED 接入固件，串口验证 `speed-state`、`params`、`oled --flag 2/3/0/2`、`motor-state` 正常；OLED 画面本身仍需人工目视确认。
